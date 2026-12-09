@@ -298,6 +298,8 @@ node "$(script_dir)/run-reviewers.mjs" --list-reviewers > /dev/null || exit 1
 if [ -n "$LOOP" ]; then
   scanner="$(script_dir)/scan-prs.mjs"
   while :; do
+    # bash は一度見つけたコマンドの場所を覚え、その場所から消えても PATH を探し直さない。回している間に node を入れ替えても次の回で見つかるよう、毎回忘れさせる
+    hash -r
     warn_if_outdated
     # scan が失敗しても（gh の一時的な失敗など）、次の回にまた試す
     node "$scanner" scan ${ORG:+--org "$ORG"}$REPOS ${TEAM:+--team "$TEAM"} ${WITH_CONSIDER:+--with-consider} || true
