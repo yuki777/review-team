@@ -284,20 +284,32 @@ const writeConfig = async (dir, config) => {
 
 // The fake node records each scan it is started with, and the fake sleep records its seconds and stops the loop.
 // rt's questions about the config file (config.mjs and --list-reviewers) go to the real node. config is written as config.json.
-async function loop(args, config) {
+// With vanishingNode, another fake node comes first in PATH, marks its scan with "vanishing" and then deletes itself,
+// and the loop stops at the second sleep instead of the first.
+async function loop(args, config, { vanishingNode = false } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'review-team-loop-'));
   const bin = join(dir, 'bin');
+  const path = [bin];
   await mkdir(bin);
   if (config !== undefined) await writeConfig(dir, config);
-  await writeFile(join(bin, 'node'), `#!/bin/sh
+  const fakeNode = (mark, afterScan) => `#!/bin/sh
 case "$*" in *config.mjs*|*--list-reviewers*) exec "${process.execPath}" "$@" ;; esac
-echo "$*" >> "${join(dir, 'node.log')}"\nexit 2\n`);
-  await writeFile(join(bin, 'sleep'), `#!/bin/sh\necho "$1" >> "${join(dir, 'sleep.log')}"\nkill $PPID\n`);
+echo "${mark}$*" >> "${join(dir, 'node.log')}"\n${afterScan}exit 2\n`;
+  await writeFile(join(bin, 'node'), fakeNode('', ''));
+  if (vanishingNode) {
+    const front = join(dir, 'front');
+    await mkdir(front);
+    await writeFile(join(front, 'node'), fakeNode('vanishing ', 'rm "$0"\n'));
+    await chmod(join(front, 'node'), 0o755);
+    path.unshift(front);
+  }
+  await writeFile(join(bin, 'sleep'), `#!/bin/sh\necho "$1" >> "${join(dir, 'sleep.log')}"
+if [ $(wc -l < "${join(dir, 'sleep.log')}") -ge ${vanishingNode ? 2 : 1} ]; then kill $PPID; fi\n`);
   await writeFile(join(bin, 'claude'), `#!/bin/sh\ntouch "${join(dir, 'claude.log')}"\n`);
   await writeFile(join(bin, 'gh'), `#!/bin/sh\necho v0.0.1\n`);
   for (const name of ['node', 'sleep', 'claude', 'gh']) await chmod(join(bin, name), 0o755);
   const child = spawn('bash', [wrapper, ...args], { stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, XDG_STATE_HOME: join(dir, 'state'), XDG_CONFIG_HOME: join(dir, 'config') } });
+    env: { ...process.env, PATH: `${path.join(':')}:${process.env.PATH}`, XDG_STATE_HOME: join(dir, 'state'), XDG_CONFIG_HOME: join(dir, 'config') } });
   let stderr = '';
   child.stderr.on('data', chunk => { stderr += chunk; });
   const code = await new Promise(resolve => child.on('exit', (exitCode, signal) => resolve(exitCode ?? signal)));
@@ -318,6 +330,13 @@ test('--loopはscanに組織・リポジトリ・チーム・--with-considerを�
   const plain = await loop(['--loop', '--org', 'acme', '--interval', '30']);
   assert.deepEqual(plain.scans, [`${scanner} scan --org acme`]);
   assert.deepEqual(plain.sleeps, ['1800']);
+});
+
+test('--loopは、回している間にnodeが消えても、次の回はPATHから探し直してscanを起動する', async () => {
+  const { code, scans, sleeps } = await loop(['--loop', '--org', 'acme'], undefined, { vanishingNode: true });
+  assert.equal(code, 'SIGTERM');
+  assert.deepEqual(scans, [`vanishing ${scanner} scan --org acme`, `${scanner} scan --org acme`]);
+  assert.deepEqual(sleeps, ['600', '600']);
 });
 
 test('--loopの引数の誤りは、scanを起動せずに終了コード1で止まる', async () => {
