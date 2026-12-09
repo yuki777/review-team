@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.7.3](https://github.com/yuki777/review-team/compare/v4.7.2...v4.7.3) - 2026-12-09
+
+- fix: rt --loop が、消えた node の場所を覚えたまま scan に失敗し続けないようにする by @yuki777 in https://github.com/yuki777/review-team/pull/203
+
 ## [v4.7.2](https://github.com/yuki777/review-team/compare/v4.7.1...v4.7.2) - 2026-11-20
 
 - macOS でテストが実機の launchd の登録に触れないようにする by @yuki777 in https://github.com/yuki777/review-team/pull/198
