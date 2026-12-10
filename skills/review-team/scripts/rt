@@ -133,6 +133,14 @@ usage() {
 
   neon は Antigravity CLI（agy）で動く。agy のログインと、Neon を使える契約が要る。
 
+別のアカウントで使う:
+  環境変数 CLAUDE_CONFIG_DIR で Claude Code の設定ディレクトリを指定して実行すると（ログインするアカウントも
+  ディレクトリごとに分かれる）、主担当と claude のレビュアーが、そのディレクトリのアカウントで動く。--loop でも同じ。
+  ウォッチは登録したときの CLAUDE_CONFIG_DIR を PR ごとに覚え、再レビューも同じアカウントで動かす。
+  登録済みの PR では変わらない。変えるには watch-pr.mjs remove <PR-URL> で外してから、rt をやり直す
+  （head がレビュー済みなら --force を付ける）。
+  個人用スキルもそのディレクトリの skills/ から探すので（~/.claude/skills/ のものは見えない）、そこにも review-team を入れておく。
+
 例:
   rt https://github.com/OWNER/REPO/pull/123
       既定のレビュアーでレビューして投稿し、以後の push も自動で再レビューする
@@ -144,6 +152,8 @@ usage() {
       OWNER/REPO と OTHER/REPO で自分にレビュー依頼が来た PR を、30分おきに探してレビューする
   rt --loop
       設定ファイルの loop に書いた対象と間隔で、同じことをする
+  CLAUDE_CONFIG_DIR="$HOME/.claude-work" rt https://github.com/OWNER/REPO/pull/123
+      ~/.claude-work でログインしているアカウントでレビューする（以後の再レビューも同じアカウント）
 
 終了ステータス:
   オプション・引数・設定ファイルが正しくないときは 1。--help・--version と、レビューを見送ったときは 0。

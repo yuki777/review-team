@@ -129,6 +129,22 @@ open -n "$(brew --prefix terminal-notifier)/terminal-notifier.app" --args -title
 
 2行目で macOS が通知の許可を尋ねたら許可します。通知が出れば準備は終わりです。
 
+### 別のアカウントで使う
+
+Claude Code は、環境変数 `CLAUDE_CONFIG_DIR` で設定ディレクトリを変えると、ログインするアカウントもそのディレクトリのものになります（[Log in with multiple accounts](https://code.claude.com/docs/en/authentication)）。個人用と仕事用のようにアカウントを分けているときは、使いたいほうのディレクトリを `rt` の前に付けます。
+
+```sh
+CLAUDE_CONFIG_DIR="$HOME/.claude-work" rt <PR-URL>
+```
+
+- **効く範囲**: 主担当と claude のレビュアーが、そのディレクトリのアカウントで動く。`rt --loop` に付けると、見つけた PR のレビューにも効く。`/review-team` を直接呼ぶときは、`CLAUDE_CONFIG_DIR` を付けて起動した claude のセッションから呼ぶ。codex と agy のレビュアーは、それぞれの CLI のログインのままで変わらない。
+- **ウォッチの再レビュー**: 登録したときの `CLAUDE_CONFIG_DIR` を PR ごとに覚え、再レビューも同じアカウントで動かす。付けずに登録した PR は、既定のディレクトリ（`~/.claude`）のまま。登録済みの PR では変わらないので、変えるには `node ~/.agents/skills/review-team/scripts/watch-pr.mjs remove <PR-URL>` で外してから `rt` をやり直す（head がレビュー済みなら `--force` を付ける）。
+- **スキルの置き場所**: 設定ディレクトリを変えると、個人用スキルもそのディレクトリの `skills/` から探すようになり、`~/.claude/skills/` のものは見えない（claude 2.1.340 で確かめた）。そこにも review-team へのリンクを張っておく。
+
+```sh
+mkdir -p ~/.claude-work/skills && ln -s ~/.agents/skills/review-team ~/.claude-work/skills/review-team
+```
+
 ## 設定ファイル
 
 `${XDG_CONFIG_HOME:-~/.config}/review-team/config.json` に、自分用の既定値を書けます。スキルの外にあるので、スキルを更新しても消えません。ファイルが無ければ、スキルの既定値のまま動きます。
