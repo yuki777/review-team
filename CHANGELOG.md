@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.7.4](https://github.com/yuki777/review-team/compare/v4.7.3...v4.7.4) - 2026-12-10
+
+- scan で対象にしない PR の作成者を、設定ファイルの excludeAuthors で足せるようにする by @yuki777 in https://github.com/yuki777/review-team/pull/205
+
 ## [v4.7.3](https://github.com/yuki777/review-team/compare/v4.7.2...v4.7.3) - 2026-12-09
 
 - fix: rt --loop が、消えた node の場所を覚えたまま scan に失敗し続けないようにする by @yuki777 in https://github.com/yuki777/review-team/pull/203
