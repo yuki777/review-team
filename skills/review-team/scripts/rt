@@ -74,6 +74,7 @@ usage() {
       scan が終わるたびに --interval 分待ち、また scan する。Ctrl-C で止まる。
       --org か --repo のどちらか一方が必要（両方は指定できない）。設定ファイルの loop に書いてあれば省ける。
       対象は open で draft でない PR（Renovate の PR とアーカイブ済みリポジトリを除く）。
+      設定ファイルの excludeAuthors に書いた作成者の PR も除く。
       コンフリクト・CI の失敗か実行中・ウォッチ中・レビュー中・同じ head でレビュー済みの PR は見送る。
       レビューが投稿まで終わらなかった head は、次の scan で1回だけやり直し、それも失敗したら新しい push まで見送る。
   --org <組織>
@@ -92,14 +93,15 @@ usage() {
 
 設定ファイル:
   ${XDG_CONFIG_HOME:-~/.config}/review-team/config.json に、自分用の既定値を JSON で書ける（無くてもよい）。
-  どれも、コマンドで指定したものが優先される。
+  reviewers と loop は、コマンドで指定したものが優先される。
 
     {
       "reviewers": [
         { "cli": "claude", "model": "claude-opus-5-5", "effort": "max" },
         { "cli": "codex", "model": "gpt-6.2-sol", "effort": "xhigh" }
       ],
-      "loop": { "repos": ["OWNER/REPO", "OTHER/REPO"], "interval": 30 }
+      "loop": { "repos": ["OWNER/REPO", "OTHER/REPO"], "interval": 30 },
+      "excludeAuthors": ["example-renovate[bot]"]
     }
 
   reviewers      既定のレビュアー。--team を付けると使わない。/review-team を直接呼んだときにも効く。
@@ -110,6 +112,9 @@ usage() {
                  --org か --repo を付けると、loop.org と loop.repos はどちらも使わない。
   loop.interval  --loop で scan と scan の間に待つ分。
                  loop の値は --loop の起動時に1回だけ読む。変えたら起動し直す。
+  excludeAuthors --loop で対象にしない PR の作成者（GitHub のログイン名の配列）。bot は「名前[bot]」か「app/名前」と書く。
+                 Renovate（renovate[bot]）は書かなくても対象にしない。コマンドでは指定できない。
+                 scan が PR を探すたびに読むので、--loop を動かしたままでも次の scan から変わる。
 
   JSON として読めない、ほかのキーがある、値の形が違うときは、claude を起動せずに終了ステータス 1 で終わる
   （--team や --org で使わない項目の誤りでも止まる）。effort がそのモデルで使える値かは確かめない。

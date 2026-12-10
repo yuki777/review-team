@@ -362,8 +362,9 @@ test('--loopは、コマンドで指定しなかった対象と間隔を設定�
     // コマンドの --org か --repo があれば、設定ファイルの対象はどちらも使わない。
     [['--loop', '--org', 'umbrella'], repos, 'scan --org umbrella', '1800'],
     [['--loop', '--repo', 'a/b', '--interval', '5'], { loop: { org: 'acme', interval: 30 } }, 'scan --repo a/b', '300'],
-    // 既定のレビュアーは runner が読むので、scan には渡さない。
-    [['--loop'], { ...repos, reviewers: [{ cli: 'claude', model: 'model-a' }] }, 'scan --repo acme/widget --repo other/gadget.js', '1800'],
+    // 既定のレビュアーは runner が、除外する作成者は scan が読むので、scan には渡さない。
+    [['--loop'], { ...repos, reviewers: [{ cli: 'claude', model: 'model-a' }], excludeAuthors: ['example-renovate[bot]'] },
+      'scan --repo acme/widget --repo other/gadget.js', '1800'],
   ]) {
     const { code, scans, sleeps } = await loop(args, config);
     assert.equal(code, 'SIGTERM', args.join(' '));

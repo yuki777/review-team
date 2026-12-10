@@ -100,7 +100,7 @@ rt --loop --repo <組織>/<リポジトリ> --repo <組織>/<別のリポジト�
 rt --loop --org <組織> --team fable:max-astra:xhigh
 ```
 
-- **探す PR**: 自分にレビュー依頼が来ている（`user-review-requested:@me`）open で draft でない PR。`--repo <owner/name>` を付けると、そのリポジトリだけを探す（複数回指定できる）。`--org <組織>` を付けると、その組織の全リポジトリを探す。`--org` と `--repo` は一緒には使えない（GitHub の検索では `org:` と `repo:` が絞り込みでなく和集合になるため）。Renovate（renovate[bot]）が作った PR とアーカイブ済みのリポジトリは対象にしない。
+- **探す PR**: 自分にレビュー依頼が来ている（`user-review-requested:@me`）open で draft でない PR。`--repo <owner/name>` を付けると、そのリポジトリだけを探す（複数回指定できる）。`--org <組織>` を付けると、その組織の全リポジトリを探す。`--org` と `--repo` は一緒には使えない（GitHub の検索では `org:` と `repo:` が絞り込みでなく和集合になるため）。Renovate（renovate[bot]）が作った PR とアーカイブ済みのリポジトリは対象にしない。ほかの bot などが作った PR も対象から外すには、[設定ファイル](#設定ファイル)の `excludeAuthors` にその作成者を書く。
 - **進み方**: 1回の探索（scan）の中で、レビューできる PR を1件ずつ順に `rt --print` でレビューして投稿する。1件レビューするたびに探し直すので、待っている間に CI が赤くなった PR などは始めない。scan が終わったら `--interval` 分（既定 10）待ち、また探す。
 - **見送る PR**: コンフリクトがある、または GitHub が mergeable を計算中。CI が失敗、または実行中。ウォッチ中（最初のレビューのあとの push はウォッチの再レビューが担当する）。同じ PR のレビュー（別の `rt`・ウォッチの再レビュー）が実行中。head がレビュー済み（投稿まで終えた commit と同じ）。
 - **失敗したとき**: 投稿まで終わらなかった head は、次の scan で1回だけやり直す。それも失敗したら、新しい push があるまで見送る。1件のレビューは90分で打ち切る。
@@ -142,7 +142,8 @@ open -n "$(brew --prefix terminal-notifier)/terminal-notifier.app" --args -title
   "loop": {
     "repos": ["OWNER/REPO", "OTHER/REPO"],
     "interval": 30
-  }
+  },
+  "excludeAuthors": ["example-renovate[bot]"]
 }
 ```
 
@@ -152,11 +153,12 @@ open -n "$(brew --prefix terminal-notifier)/terminal-notifier.app" --args -title
 | `loop.org` | `rt --loop` で探す組織。`loop.repos` と一緒には書けない |
 | `loop.repos` | `rt --loop` で探すリポジトリ（`owner/name` の配列） |
 | `loop.interval` | `rt --loop` で scan と scan の間に待つ分（1以上の整数） |
+| `excludeAuthors` | `rt --loop`（scan）で対象にしない PR の作成者（GitHub のログイン名の配列）。bot は `名前[bot]` か `app/名前` と書く。Renovate（renovate[bot]）は書かなくても対象にしない |
 
-- **優先順位**: コマンドの指定、設定ファイル、スキルの既定値の順。`--reviewer`（`rt` では `--team`）を付けると `reviewers` は使わず、`rt --loop` に `--org` か `--repo` を付けると `loop.org` と `loop.repos` はどちらも使わない。`loop` に対象を書いておけば、`rt --loop` だけで起動できる。
-- **効くタイミング**: `reviewers` はレビューのたびに読むので、`rt --loop` を動かしたままでも次のレビューから変わる。`loop` は `rt --loop` の起動時に1回だけ読むので、変えたら起動し直す。ウォッチ中の PR の再レビューは、登録したときのレビュアーのまま変わらない。
+- **優先順位**: コマンドの指定、設定ファイル、スキルの既定値の順。`--reviewer`（`rt` では `--team`）を付けると `reviewers` は使わず、`rt --loop` に `--org` か `--repo` を付けると `loop.org` と `loop.repos` はどちらも使わない。`loop` に対象を書いておけば、`rt --loop` だけで起動できる。`excludeAuthors` はコマンドでは指定できず、設定ファイルにだけ書ける。
+- **効くタイミング**: `reviewers` はレビューのたびに読むので、`rt --loop` を動かしたままでも次のレビューから変わる。`loop` は `rt --loop` の起動時に1回だけ読むので、変えたら起動し直す。`excludeAuthors` は scan が PR を探すたびに読むので、`rt --loop` を動かしたままでも次の scan から変わる。ウォッチ中の PR の再レビューは、登録したときのレビュアーのまま変わらない。
 - **誤りがあるとき**: JSON として読めない、上の表に無いキーがある、値の形が違うときは、レビューを始めずにエラーで終わる（`rt` は claude を起動せずに終了ステータス 1。`--team` や `--org` で使わない項目の誤りでも止まる）。`effort` がそのモデルで使える値かは確かめないので、使えない値はそのレビュアーの失敗になる。いまの既定のレビュアーは `node ~/.agents/skills/review-team/scripts/run-reviewers.mjs --list-reviewers` で確かめられる。
-- **書けないもの**: 主担当のモデル（`rt` では Opus 5.5 に固定）、`--with-consider`、ウォッチの期限などは、設定ファイルでは変えられない。launchd に登録する `scan-prs.mjs install` も `loop` を読まない。
+- **書けないもの**: 主担当のモデル（`rt` では Opus 5.5 に固定）、`--with-consider`、ウォッチの期限などは、設定ファイルでは変えられない。launchd に登録する `scan-prs.mjs install` も `loop` を読まない（`excludeAuthors` は scan のたびに読むので、launchd に登録した scan にも効く）。
 - **`XDG_CONFIG_HOME`**: launchd や cron に登録する定期実行にも引き継ぐ。`scan-prs.mjs install` で登録済みの scan に反映するには、もう一度 `install` する。
 
 ## リリース

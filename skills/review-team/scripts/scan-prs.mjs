@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
+import { loadConfig } from './config.mjs';
 import { acquireLock, escapeXml, gh, locked, prLockPath, readReviewed, readState, releaseLock, scheduleEnv, statePath, stateRoot } from './watch-pr.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -25,6 +26,7 @@ node scan-prs.mjs install (--org <組織> | --repo <owner/name>...) [--team <TEA
 node scan-prs.mjs uninstall  launchd の登録を外す
 
 対象: user-review-requested:@me の open で draft でないPR（アーカイブ済みのリポジトリと、Renovate（renovate[bot]）が作成したPRを除く）
+設定ファイル（config.json）の excludeAuthors に書いた作成者のPRも除く（検索のたびに読むので、次の scan から変わる）
 見送る条件: コンフリクト、または GitHub が mergeable を計算中。CI が失敗、または実行中。--watch でウォッチ中。
 同じPRのレビュー（rt か watch の再レビュー）が実行中。head がレビュー済み（投稿まで終えた commit と同じ）。
 rt が同じ head のレビューを${maxAttempts}回始めて、どれも投稿まで終わらなかった（新しい push でやり直す）。
@@ -40,7 +42,9 @@ const query = `query($q: String!) { search(type: ISSUE, first: 100, query: $q) {
 const scope = values => values.org ? `org:${values.org}` : values.repo.map(repo => `repo:${repo}`).join(' ');
 
 async function searchPrs(values) {
-  const q = `is:pr is:open draft:false archived:false -author:app/renovate user-review-requested:@me ${scope(values)}`;
+  // Read for each search, so a change to the file is used from the next one. config.mjs checked that an author holds no space.
+  const excluded = ((await loadConfig()).excludeAuthors ?? []).map(author => ` -author:${author}`).join('');
+  const q = `is:pr is:open draft:false archived:false -author:app/renovate${excluded} user-review-requested:@me ${scope(values)}`;
   const out = JSON.parse(await gh(['api', 'graphql', '-f', `query=${query}`, '-f', `q=${q}`]));
   return out.data.search.nodes.map(pr => ({ url: pr.url, head: pr.headRefOid, mergeable: pr.mergeable,
     ci: pr.commits.nodes[0]?.commit.statusCheckRollup?.state ?? null }));

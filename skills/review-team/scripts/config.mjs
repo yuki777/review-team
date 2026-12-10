@@ -10,7 +10,7 @@ const help = `review-team config: 利用者の設定ファイル（\${XDG_CONFIG
 
 node config.mjs loop    設定ファイルを確かめ、loop の値を「org <組織>」「repo <owner/name>」「interval <分>」の行で出す（rt --loop 用）
 
-設定ファイルが無ければ何も出さずに終わる。書けるキーは reviewers と loop（org か repos、interval）だけ。
+設定ファイルが無ければ何も出さずに終わる。書けるキーは reviewers と loop（org か repos、interval）と excludeAuthors だけ。
 JSON として読めない、知らないキーがある、値の形が違うときは、終了コード 2 で終わる。
 `;
 
@@ -22,6 +22,9 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 // rt expands these into a command line unquoted, so they must not hold spaces, glob characters or a leading "-".
 const orgPattern = /^[A-Za-z0-9][\w.-]*$/;
 const repoPattern = /^[A-Za-z0-9._][\w.-]*\/[A-Za-z0-9._][\w.-]*$/;
+// scan-prs.mjs puts these into its search query, so they must not hold a space, which would start another qualifier.
+// A login, a bot's login ("name[bot]") or the form the search takes for an app ("app/name").
+const authorPattern = /^(?:app\/[A-Za-z0-9][\w-]*|[A-Za-z0-9][\w-]*(?:\[bot\])?)$/;
 
 function check(config) {
   if (!isObject(config)) throw new Error('全体を JSON のオブジェクトにしてください');
@@ -31,8 +34,8 @@ function check(config) {
       if (!keys.includes(key)) throw new Error(`知らないキーです: ${where}${key}（書けるのは ${keys.join('・')}）`);
     }
   };
-  known(config, ['reviewers', 'loop'], '');
-  const { reviewers, loop = {} } = config;
+  known(config, ['reviewers', 'loop', 'excludeAuthors'], '');
+  const { reviewers, loop = {}, excludeAuthors } = config;
   if (reviewers !== undefined && !(Array.isArray(reviewers) && reviewers.length && reviewers.every(isObject))) {
     throw new Error('reviewers は {cli, model, effort} を1人以上並べた配列にしてください');
   }
@@ -47,6 +50,9 @@ function check(config) {
     throw new Error('loop.repos は owner/name を1つ以上並べた配列にしてください');
   }
   if (interval !== undefined && !(Number.isSafeInteger(interval) && interval >= 1)) throw new Error(`loop.interval は1以上の整数（分）にしてください: ${JSON.stringify(interval)}`);
+  if (excludeAuthors !== undefined && !(Array.isArray(excludeAuthors) && excludeAuthors.every(author => typeof author === 'string' && authorPattern.test(author)))) {
+    throw new Error('excludeAuthors は PR の作成者（ログイン名。bot は「名前[bot]」か「app/名前」）を並べた配列にしてください');
+  }
 }
 
 // A missing file is an empty config, so every caller falls back to its own default.
