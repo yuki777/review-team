@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.8.1](https://github.com/yuki777/review-team/compare/v4.8.0...v4.8.1) - 2026-12-10
+
+- CLAUDE_CONFIG_DIR を付けて登録したウォッチの再レビューを、同じ設定ディレクトリで起動する by @yuki777 in https://github.com/yuki777/review-team/pull/208
+
 ## [v4.8.0](https://github.com/yuki777/review-team/compare/v4.7.3...v4.8.0) - 2026-12-10
 
 - scan で対象にしない PR の作成者を、設定ファイルの excludeAuthors で足せるようにする by @yuki777 in https://github.com/yuki777/review-team/pull/205
