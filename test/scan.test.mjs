@@ -197,6 +197,22 @@ test('--repo owner/nameを付けると、組織全体ではなくそのリポジ
   }
 });
 
+test('設定ファイルのexcludeAuthorsに書いた作成者のPRも検索から除く。値に誤りがあれば、検索せずに終了コード2で止まる', async () => {
+  const { dir, setPrs, scan, ghLog } = await setup();
+  const config = join(dir, 'config', 'review-team', 'config.json');
+  const searches = async () => (await readFile(ghLog, 'utf8')).split('\n').filter(line => line.startsWith('q='));
+  await mkdir(join(dir, 'config', 'review-team'), { recursive: true });
+  await setPrs([]);
+  await writeFile(config, JSON.stringify({ excludeAuthors: ['example-renovate[bot]', 'app/example-bot', 'octocat'] }));
+  await scan();
+  assert.deepEqual(await searches(), ['q=is:pr is:open draft:false archived:false -author:app/renovate'
+    + ' -author:example-renovate[bot] -author:app/example-bot -author:octocat user-review-requested:@me org:acme']);
+  // 空白を許すと、別の修飾子を検索に混ぜられる。
+  await writeFile(config, JSON.stringify({ excludeAuthors: ['octocat repo:evil/widget'] }));
+  await assert.rejects(scan(), error => error.code === 2 && /^設定ファイルに誤りがあります: .*excludeAuthors は/.test(error.stderr));
+  assert.equal((await searches()).length, 1);
+});
+
 test('scanをSIGINTで止めると、別のプロセスグループで動いているレビューも止める', async () => {
   const { dir, env, setPrs } = await setup();
   await writeFile(join(dir, 'claude-hangs'), '');

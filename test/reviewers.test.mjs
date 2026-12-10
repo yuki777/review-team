@@ -166,6 +166,12 @@ for (const [config, message] of [
   [{ loop: { interval: 0 } }, 'loop.interval は'],
   [{ loop: { interval: '10' } }, 'loop.interval は'],
   [{ loop: { interval: 1.5 } }, 'loop.interval は'],
+  [{ excludeAuthors: 'example[bot]' }, 'excludeAuthors は'],
+  [{ excludeAuthors: [1] }, 'excludeAuthors は'],
+  [{ excludeAuthors: ['octocat repo:evil/widget'] }, 'excludeAuthors は'],
+  [{ excludeAuthors: ['-octocat'] }, 'excludeAuthors は'],
+  [{ excludeAuthors: ['example[bot'] }, 'excludeAuthors は'],
+  [{ excludeAuthors: ['app/example[bot]'] }, 'excludeAuthors は'],
 ]) {
   test(`誤りのある設定ファイルは、パスを添えて終了コード2で拒否する: ${JSON.stringify(config)}`, async () => {
     const { code, stdout, stderr, file } = await list(config);
