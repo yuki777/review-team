@@ -31,9 +31,12 @@ esac
 `);
   // The fake lead posts by recording a new review of the current head, unless the test makes it fail.
   const lead = join(dir, 'fake-claude');
+  const leadEnv = join(dir, 'lead-env.log');
   await writeFile(lead, `#!/bin/sh
 for last; do :; done
 echo "$*" >> "${leadLog}"
+# The config directory decides which account the lead runs on.
+echo "CLAUDE_CONFIG_DIR=\${CLAUDE_CONFIG_DIR-}" >> "${leadEnv}"
 [ -f "${join(dir, 'lead-fails')}" ] && exit 1
 # The lead marks that it started posting, as github-post.md section 4 tells it to.
 [ -f "${join(dir, 'lead-posts')}" ] && { ( set -C; echo lead > "$REVIEW_TEAM_WATCH_POSTING" ) 2>/dev/null || grep -qx lead "$REVIEW_TEAM_WATCH_POSTING"; }
@@ -59,6 +62,8 @@ cp "${diff}" "$out/reviewed.diff"
   const env = await withoutLaunchd(dir, { ...process.env, PATH: `${bin}:${process.env.PATH}`, XDG_STATE_HOME: join(dir, 'state'), XDG_CONFIG_HOME: join(dir, 'config'),
     REVIEW_TEAM_LEAD_CLI: lead, REVIEW_TEAM_LEAD_TIMEOUT: '1', REVIEW_TEAM_QUIET: '0', ...extraEnv });
   delete env.REVIEW_TEAM_DEPTH;
+  // The session running the tests may have its own; a test that needs one passes it to the call that registers.
+  delete env.CLAUDE_CONFIG_DIR;
   // One answer serves both the watch query and the notify query, which reads the fields after headRefOid.
   const setPr = (fields) => writeFile(pr, JSON.stringify({ data: { resource: {
     state: 'OPEN', isDraft: false, headRefOid: 'aaa', mergeable: 'MERGEABLE', viewerDidAuthor: false,
@@ -106,7 +111,7 @@ cp "${diff}" "$out/reviewed.diff"
   // Moves a time in the notify record into the past, as if that many hours had gone by.
   const age = async (field, hours) => writeFile(notifyFile, JSON.stringify({ ...await notifyState(),
     [field]: new Date(Date.now() - hours * 3600 * 1000).toISOString() }));
-  return { tickAfterQuiet, env, dir, diff, pr, leadLog, setPr, cli, state, stateFile, tick, register,
+  return { tickAfterQuiet, env, dir, diff, pr, leadLog, leadEnv, setPr, cli, state, stateFile, tick, register,
     app, installApp, opens, notifyFile, notifyState, age };
 }
 
@@ -205,6 +210,48 @@ test('レビュアーを記録していない以前のウォッチは、既定�
   await writeFile(t.diff, 'diff-b');
   await t.tickAfterQuiet();
   assert.match(await readFile(t.leadLog, 'utf8'), / --rereview 1\/5 https:/);
+});
+
+test('CLAUDE_CONFIG_DIRを付けて登録したウォッチは、tickの環境に無くても、再レビューをその設定ディレクトリで起動する', async () => {
+  const t = await setup();
+  await t.setPr({ headRefOid: 'aaa' });
+  await writeFile(t.diff, 'diff-a');
+  const out = await mkdtemp(join(t.dir, 'first-'));
+  await writeFile(join(out, 'manifest.json'), JSON.stringify({ repository: { commit: 'aaa', pr: { url: prUrl } } }));
+  await writeFile(join(out, 'reviewed.diff'), 'diff-a');
+  const configDir = join(t.dir, '.claude-work');
+  const { stdout } = await execFileAsync(process.execPath, [watcher, 'record', '--output', out, '--act-on', '1'],
+    { env: { ...t.env, CLAUDE_CONFIG_DIR: configDir } });
+  const { schedule, claudeConfigDir } = JSON.parse(stdout);
+  assert.equal(claudeConfigDir, configDir);
+  // One schedule serves every watch, so the directory is kept out of it. On macOS the schedule is the plist instead of a cron line.
+  assert.doesNotMatch(schedule.cron ?? await readFile(schedule.plist, 'utf8'), /CLAUDE_CONFIG_DIR/);
+  // A later record without the variable leaves the registered directory as it is.
+  assert.equal((await t.register('aaa')).claudeConfigDir, configDir);
+  await t.setPr({ headRefOid: 'bbb' });
+  await writeFile(t.diff, 'diff-b');
+  // tick runs without the variable, as launchd and cron start it.
+  await t.tickAfterQuiet();
+  assert.equal(await readFile(t.leadEnv, 'utf8'), `CLAUDE_CONFIG_DIR=${configDir}\n`);
+  assert.equal((await t.state()).claudeConfigDir, configDir);
+});
+
+test('CLAUDE_CONFIG_DIRを付けずに登録したウォッチと、記録の無い以前のウォッチは、再レビューに設定ディレクトリを渡さない', async () => {
+  const t = await setup();
+  await t.setPr({ headRefOid: 'aaa' });
+  await writeFile(t.diff, 'diff-a');
+  assert.equal((await t.register('aaa')).claudeConfigDir, null);
+  await t.setPr({ headRefOid: 'bbb' });
+  await writeFile(t.diff, 'diff-b');
+  await t.tickAfterQuiet();
+  assert.equal(await readFile(t.leadEnv, 'utf8'), 'CLAUDE_CONFIG_DIR=\n');
+  // A watch registered by an earlier version has no such field.
+  const { claudeConfigDir, ...legacy } = await t.state();
+  await writeFile(t.stateFile, JSON.stringify(legacy));
+  await t.setPr({ headRefOid: 'ccc' });
+  await writeFile(t.diff, 'diff-c');
+  await t.tickAfterQuiet();
+  assert.equal(await readFile(t.leadEnv, 'utf8'), 'CLAUDE_CONFIG_DIR=\nCLAUDE_CONFIG_DIR=\n');
 });
 
 test('上限の回を投稿した次のtickで、GitHubに問い合わせずに解除し、マージでも解除する', async () => {
