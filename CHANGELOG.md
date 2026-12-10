@@ -1,8 +1,10 @@
 # Changelog
 
-## [v4.7.4](https://github.com/yuki777/review-team/compare/v4.7.3...v4.7.4) - 2026-12-10
+## [v4.8.0](https://github.com/yuki777/review-team/compare/v4.7.3...v4.8.0) - 2026-12-10
 
 - scan で対象にしない PR の作成者を、設定ファイルの excludeAuthors で足せるようにする by @yuki777 in https://github.com/yuki777/review-team/pull/205
+
+**新しい機能**: 設定ファイル（config.json）の `excludeAuthors` に、`rt --loop`（scan）で対象にしない PR の作成者を書けるようになりました。自前でホストした Renovate のように、別の名前で動く bot の PR を対象から外せます。GitHub のログイン名の配列で、bot は `名前[bot]` か `app/名前` と書きます（例: `"excludeAuthors": ["example-renovate[bot]"]`）。Renovate（renovate[bot]）は、今までどおり書かなくても対象になりません。scan が PR を探すたびに読むので、`rt --loop` を動かしたままでも次の scan から変わります。キーが無ければ、動作は今までと変わりません。
 
 ## [v4.7.3](https://github.com/yuki777/review-team/compare/v4.7.2...v4.7.3) - 2026-12-09
 
