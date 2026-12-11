@@ -82,7 +82,7 @@ usage() {
   --repo <owner/name>
       --loop で、このリポジトリだけを探す。複数回指定でき、別の組織のリポジトリも混ぜられる。
   --interval <分>
-      --loop で scan と scan の間に待つ分。1以上の整数。省略すると、設定ファイルの loop.interval、それも無ければ 10。
+      --loop で scan と scan の間に待つ分。1以上の整数。省略すると、設定ファイルの loop.interval、それも無ければ 5。
   -h, --help
       このヘルプを出して終わる。
   --version
@@ -274,7 +274,7 @@ if [ -n "$LOOP" ]; then
     esac
   done <<< "$loop_config"
   [ -n "$ORG$REPOS" ] || fail "--loop には --org か --repo のどちらか一方を指定してください（設定ファイルの loop.org か loop.repos でもよい）"
-  INTERVAL="${INTERVAL:-10}"
+  INTERVAL="${INTERVAL:-5}"
   case "$INTERVAL" in
     ''|0*|*[!0-9]*) fail "--interval は1以上の整数（分）で指定してください: $INTERVAL" ;;
   esac
