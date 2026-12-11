@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.8.2](https://github.com/yuki777/review-team/compare/v4.8.1...v4.8.2) - 2026-12-11
+
+- rt --loop の --interval 既定値を10分から5分にする by @yuki777 in https://github.com/yuki777/review-team/pull/211
+
 ## [v4.8.1](https://github.com/yuki777/review-team/compare/v4.8.0...v4.8.1) - 2026-12-10
 
 - CLAUDE_CONFIG_DIR を付けて登録したウォッチの再レビューを、同じ設定ディレクトリで起動する by @yuki777 in https://github.com/yuki777/review-team/pull/208
