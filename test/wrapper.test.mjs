@@ -324,7 +324,7 @@ test('--loopはscanに組織・リポジトリ・チーム・--with-considerを�
     '--repo', 'other/gadget.js', '--team', 'opus:xhigh-sol', '--with-consider']);
   assert.equal(code, 'SIGTERM');
   assert.deepEqual(scans, [`${scanner} scan --repo acme/widget --repo other/gadget.js --team opus:xhigh-sol --with-consider`]);
-  assert.deepEqual(sleeps, ['600']);
+  assert.deepEqual(sleeps, ['300']);
   assert.equal(claude, false);
   assert.match(stderr, /^rt: 新しい版 v0\.0\.1 があります/);
   const plain = await loop(['--loop', '--org', 'acme', '--interval', '30']);
@@ -336,7 +336,7 @@ test('--loopは、回している間にnodeが消えても、次の回はPATHか
   const { code, scans, sleeps } = await loop(['--loop', '--org', 'acme'], undefined, { vanishingNode: true });
   assert.equal(code, 'SIGTERM');
   assert.deepEqual(scans, [`vanishing ${scanner} scan --org acme`, `${scanner} scan --org acme`]);
-  assert.deepEqual(sleeps, ['600', '600']);
+  assert.deepEqual(sleeps, ['300', '300']);
 });
 
 test('--loopの引数の誤りは、scanを起動せずに終了コード1で止まる', async () => {
@@ -358,10 +358,10 @@ test('--loopは、コマンドで指定しなかった対象と間隔を設定�
   const repos = { loop: { repos: ['acme/widget', 'other/gadget.js'], interval: 30 } };
   for (const [args, config, scan, sleep] of [
     [['--loop'], repos, 'scan --repo acme/widget --repo other/gadget.js', '1800'],
-    [['--loop'], { loop: { org: 'acme' } }, 'scan --org acme', '600'],
+    [['--loop'], { loop: { org: 'acme' } }, 'scan --org acme', '300'],
     // コマンドの --org か --repo があれば、設定ファイルの対象はどちらも使わない。
     [['--loop', '--org', 'umbrella'], repos, 'scan --org umbrella', '1800'],
-    [['--loop', '--repo', 'a/b', '--interval', '5'], { loop: { org: 'acme', interval: 30 } }, 'scan --repo a/b', '300'],
+    [['--loop', '--repo', 'a/b', '--interval', '7'], { loop: { org: 'acme', interval: 30 } }, 'scan --repo a/b', '420'],
     // 既定のレビュアーは runner が、除外する作成者は scan が読むので、scan には渡さない。
     [['--loop'], { ...repos, reviewers: [{ cli: 'claude', model: 'model-a' }], excludeAuthors: ['example-renovate[bot]'] },
       'scan --repo acme/widget --repo other/gadget.js', '1800'],
