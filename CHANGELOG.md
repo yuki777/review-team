@@ -1,5 +1,11 @@
 # Changelog
 
+## [v4.9.0](https://github.com/yuki777/review-team/compare/v4.8.1...v4.9.0) - 2026-12-11
+
+- rt --loop の --interval 既定値を10分から5分にする by @yuki777 in https://github.com/yuki777/review-team/pull/211
+
+**動作の変更**: `rt --loop` で `--interval` を省略し、設定ファイルの `loop.interval` も無いときの待ち時間が10分から5分になりました。従来どおりにしたいときは `--interval 10` を付けるか、設定ファイルの `loop.interval` に 10 を書いてください。
+
 ## [v4.8.1](https://github.com/yuki777/review-team/compare/v4.8.0...v4.8.1) - 2026-12-10
 
 - CLAUDE_CONFIG_DIR を付けて登録したウォッチの再レビューを、同じ設定ディレクトリで起動する by @yuki777 in https://github.com/yuki777/review-team/pull/208
