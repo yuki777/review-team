@@ -103,7 +103,7 @@ test('既定のレビュアーは、設定ファイルのreviewersがあれば�
 });
 
 test('cliにはclaude・codex・agyを書ける', async () => {
-  const specs = ['claude:claude-fable-5-2:xhigh', 'codex:gpt-6.2-astra:xhigh', 'agy:gemini-4-neon:xhigh'];
+  const specs = ['claude:claude-fable-5-2:xhigh', 'codex:gpt-6.3-astra:xhigh', 'agy:gemini-4-neon:xhigh'];
   const { code, stdout } = await list(undefined, specs.flatMap(spec => ['--reviewer', spec]));
   assert.deepEqual([code, stdout], [0, specs.map(spec => `${spec}\n`).join('')]);
 });

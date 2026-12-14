@@ -25,7 +25,7 @@ node run-reviewers.mjs --packet <JSONファイル> --output <新規ディレク�
                                既定は設定ファイル（\${XDG_CONFIG_HOME:-~/.config}/review-team/config.json）の reviewers、
                                無ければスキル同梱の config/default.json
                                cli は claude / codex / agy（Antigravity CLI）。effort の既定は high
-                               例: --reviewer claude:claude-opus-5-5 --reviewer claude:claude-fable-5-2:max --reviewer codex:gpt-6.2-astra
+                               例: --reviewer claude:claude-opus-5-5 --reviewer claude:claude-fable-5-2:max --reviewer codex:gpt-6.3-astra
   --pr <PR-URL|PR番号>          GitHub の PR を対象にする。リポジトリを状態ディレクトリにキャッシュ用にクローンし、
                                PR の head を読み取り専用で探索させる。資料の diff と intent を省略すると PR から補う
   --repo <パス>                 対象gitリポジトリ。指定コミットのクローンをレビュアーが読み取り専用で探索する
