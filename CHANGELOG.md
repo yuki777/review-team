@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.9.1](https://github.com/yuki777/review-team/compare/v4.9.0...v4.9.1) - 2026-12-14
+
+- Codex のレビュアーを GPT 6.3 Astra にする by @yuki777 in https://github.com/yuki777/review-team/pull/213
+
 ## [v4.9.0](https://github.com/yuki777/review-team/compare/v4.8.1...v4.9.0) - 2026-12-11
 
 - rt --loop の --interval 既定値を10分から5分にする by @yuki777 in https://github.com/yuki777/review-team/pull/211
