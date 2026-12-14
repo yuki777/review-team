@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.9.2](https://github.com/yuki777/review-team/compare/v4.9.1...v4.9.2) - 2026-12-14
+
+- rt --loop の各 scan 開始時に主担当とレビュアーの CLI・モデル・effort を表示する by @yuki777 in https://github.com/yuki777/review-team/pull/215
+
 ## [v4.9.1](https://github.com/yuki777/review-team/compare/v4.9.0...v4.9.1) - 2026-12-14
 
 - Codex のレビュアーを GPT 6.3 Astra にする by @yuki777 in https://github.com/yuki777/review-team/pull/213
