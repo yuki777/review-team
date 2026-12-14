@@ -7,7 +7,7 @@ pstack の [interrogate](https://github.com/cursor/plugins/tree/main/pstack/skil
 ## 必要なもの
 
 - Node.js 22 以降、macOS または Linux
-- 使うレビュアーの CLI と、それぞれのログイン。既定は `claude`・`codex`（GPT 6.2 Astra・Sol には Codex CLI 0.166.0 以降が必要）
+- 使うレビュアーの CLI と、それぞれのログイン。既定は `claude`・`codex`（GPT 6.3 Astra には Codex CLI 0.177.0 以降、GPT 6.2 Sol には 0.166.0 以降が必要）
 - Gemini 4 Neon を加える場合は `agy`（Antigravity CLI。1.5.12 で確かめた）と、Neon を使える契約。`agy models` に `gemini-4-neon-*` が出なければ、agy を更新してください。agy には OS のサンドボックスが無く、書き込みとコマンド実行はスキルが渡すエージェント定義で止めています。agy はクローンをファイル単位で読めますが、一覧と検索はできません。レビュー対象のコードは Google にも送られます
 
 ## インストール
@@ -58,7 +58,7 @@ npx skills remove review-team -g
 | `--reviewer <cli>:<model>:<effort>` | レビュアーを指定する（1人につき1つ。既定の一覧を丸ごと置き換える）。`cli` は `claude` / `codex` / `agy` |
 | 言葉での指定 | 「Sol も加えて」「Claude は effort max で」「制限時間30分で」「コミット abc123 の状態で」なども、主担当がオプションに変換する |
 
-既定のレビュアーは Claude Fable 5.2・Codex GPT 6.2 Astra（effort はどちらも xhigh）で、スキル同梱の [config/default.json](skills/review-team/config/default.json) にあります。自分用の既定に変えるには、下の[設定ファイル](#設定ファイル)に書きます。
+既定のレビュアーは Claude Fable 5.2・Codex GPT 6.3 Astra（effort はどちらも xhigh）で、スキル同梱の [config/default.json](skills/review-team/config/default.json) にあります。自分用の既定に変えるには、下の[設定ファイル](#設定ファイル)に書きます。
 
 ## コマンドで（`rt`）
 

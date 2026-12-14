@@ -72,9 +72,9 @@ test('チーム名はメンバー名を-でつないだもので、書いた順�
     'opus-sol': ['claude:claude-opus-5-5:high', 'codex:gpt-6.2-sol:high'],
     'sol-opus': ['codex:gpt-6.2-sol:high', 'claude:claude-opus-5-5:high'],
     'opus-fable-sol': ['claude:claude-opus-5-5:high', 'claude:claude-fable-5-2:high', 'codex:gpt-6.2-sol:high'],
-    'fable-astra': ['claude:claude-fable-5-2:high', 'codex:gpt-6.2-astra:high'],
-    'opus:max-sol:ultra-astra:low': ['claude:claude-opus-5-5:max', 'codex:gpt-6.2-sol:ultra', 'codex:gpt-6.2-astra:low'],
-    'fable:xhigh-astra:xhigh-neon:xhigh': ['claude:claude-fable-5-2:xhigh', 'codex:gpt-6.2-astra:xhigh', 'agy:gemini-4-neon:xhigh'],
+    'fable-astra': ['claude:claude-fable-5-2:high', 'codex:gpt-6.3-astra:high'],
+    'opus:max-sol:ultra-astra:low': ['claude:claude-opus-5-5:max', 'codex:gpt-6.2-sol:ultra', 'codex:gpt-6.3-astra:low'],
+    'fable:xhigh-astra:xhigh-neon:xhigh': ['claude:claude-fable-5-2:xhigh', 'codex:gpt-6.3-astra:xhigh', 'agy:gemini-4-neon:xhigh'],
     'neon': ['agy:gemini-4-neon:high'],
   };
   for (const [team, reviewers] of Object.entries(cases)) {
