@@ -286,6 +286,8 @@ else
   [ -n "$REVIEW_TARGET" ] || fail "PR の URL を指定してください"
 fi
 
+lead_model=claude-opus-5-5
+lead_effort=xhigh
 reviewer_args=""
 if [ -n "$TEAM" ]; then
   case "$TEAM" in
@@ -319,6 +321,11 @@ if [ -n "$LOOP" ]; then
     # bash は一度見つけたコマンドの場所を覚え、その場所から消えても PATH を探し直さない。回している間に node を入れ替えても次の回で見つかるよう、毎回忘れさせる
     hash -r
     warn_if_outdated
+    # reviewer_args は検証済みの --reviewer と CLI:モデル:effort の組。指定がなければ最新の設定を読む。
+    if reviewers="$(node "$(script_dir)/run-reviewers.mjs" --list-reviewers $reviewer_args)"; then
+      printf '%s 使用予定 主担当 claude:%s:%s / レビュアー %s\n' \
+        "$(date '+%Y-%m-%d %H:%M:%S')" "$lead_model" "$lead_effort" "${reviewers//$'\n'/, }"
+    fi
     # scan が失敗しても（gh の一時的な失敗など）、次の回にまた試す
     node "$scanner" scan ${ORG:+--org "$ORG"}$REPOS ${TEAM:+--team "$TEAM"} ${WITH_CONSIDER:+--with-consider} || true
     sleep $((INTERVAL * 60))
@@ -342,4 +349,4 @@ case "$status" in
   *) exit "$status" ;;
 esac
 export REVIEW_TEAM_PR_LOCK=$$
-exec claude ${PRINT:+-p} --model claude-opus-5-5 --effort xhigh --permission-mode auto "/review-team --comment --watch${WITH_CONSIDER:+ --with-consider}${reviewer_args} $REVIEW_TARGET"
+exec claude ${PRINT:+-p} --model "$lead_model" --effort "$lead_effort" --permission-mode auto "/review-team --comment --watch${WITH_CONSIDER:+ --with-consider}${reviewer_args} $REVIEW_TARGET"

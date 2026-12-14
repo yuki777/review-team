@@ -108,6 +108,8 @@ rt --loop --org <組織> --team fable:max-astra:xhigh
 - **止め方**: Ctrl-C。実行中のレビューも一緒に止まり、その head は次に起動したときにやり直す。
 - **ログ**: 探索の結果（見送った理由など）は端末に出る。各レビューの出力は `${XDG_STATE_HOME:-~/.local/state}/review-team/scan/logs/` に PR ごとに残る。
 
+各 scan の開始時に、主担当とレビュアーの使用予定を `CLI:モデル:effort` の形式で表示します。対象が0件の回も表示します。表示は scan 開始時点の設定です。`--team` を省略した場合、実際のレビューでは PR ごとに設定を読み直します。
+
 `--team`・`--with-consider` は、見つけた PR のレビューにそのまま渡されます。`--org`・`--repo`・`--interval` は `--loop` と一緒のときだけ使えます。
 
 ### Approve できる PR の通知（macOS）
