@@ -270,23 +270,25 @@ function execute(invocation, timeoutMs, abortSignal) {
 }
 
 // Keep account details out of the manifest and logs. A failed lookup only affects attribution.
-async function usesClaudeTeam(command, cwd, signal) {
+async function claudeLabel(command, cwd, signal) {
   try {
     const { stdout } = await execFileAsync(command, ['auth', 'status', '--json'],
       { cwd, signal, timeout: 5000, killSignal: 'SIGKILL' });
     const status = JSON.parse(stdout);
-    return status.loggedIn === true && status.subscriptionType === 'team';
+    if (status.loggedIn !== true) return null;
+    if (status.subscriptionType === 'team') return 'claude-team';
+    return ['free', 'pro', 'max'].includes(status.subscriptionType) ? 'claude' : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-async function claudeTeamStatus(reviewers, cwd, signal) {
+async function claudeLabels(reviewers, cwd, signal) {
   const lead = process.env.REVIEW_TEAM_LEAD_CLI || claude.command;
   const reviewer = process.env.REVIEW_TEAM_CLAUDE_CLI || claude.command;
-  const leadStatus = usesClaudeTeam(lead, cwd, signal);
-  const reviewerStatus = reviewers.some(r => r.cli === 'claude') &&
-    (lead === reviewer ? leadStatus : usesClaudeTeam(reviewer, cwd, signal));
+  const leadStatus = claudeLabel(lead, cwd, signal);
+  const reviewerStatus = !reviewers.some(r => r.cli === 'claude') ? null
+    : lead === reviewer ? leadStatus : claudeLabel(reviewer, cwd, signal);
   return { lead: await leadStatus, reviewer: await reviewerStatus };
 }
 
@@ -411,7 +413,7 @@ async function main() {
   const version = await reviewTeamVersion();
   try {
     progress(`レビュアーを起動しました: ${input.reviewers.map(({ id }) => id).join(', ')}（出力先 ${input.output}）`);
-    const team = input.repository?.pr && claudeTeamStatus(input.reviewers, workRoot, controller.signal);
+    const labels = input.repository?.pr && claudeLabels(input.reviewers, workRoot, controller.signal);
     const reviewers = await Promise.all(input.reviewers.map(reviewer =>
       review(reviewer, input, workRoot, controller.signal).then(result => {
         progress(`${result.id} が終わりました: ${result.status}`);
@@ -419,7 +421,7 @@ async function main() {
       })));
     const complete = reviewers.every(result => result.status === 'ok');
     const manifest = { schemaVersion: 3, reviewTeamVersion: version, repository: input.repository,
-      ...(team && { claudeTeam: await team }),
+      ...(labels && { claudeLabels: await labels }),
       promptSha256: createHash('sha256').update(input.prompt).digest('hex'),
       startedAt, finishedAt: new Date().toISOString(), complete, reviewers };
     await writeFile(join(input.output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', { mode: 0o600, flag: 'wx' });

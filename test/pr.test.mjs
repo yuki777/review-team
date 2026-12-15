@@ -69,16 +69,17 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"指摘な�
   return { dir, head, headFile, git, remote, ghLog, report, cache, run, runWithLog };
 }
 
-test('PR 用に Claude Team の判定だけを残し、認証状態を取得できなくてもレビューを続ける', async t => {
+test('PR 用に Claude の表示名だけを残し、認証状態を取得できなくてもレビューを続ける', async t => {
   const { dir, runWithLog } = await setup();
   t.after(() => rm(dir, { recursive: true, force: true }));
-  for (const [name, auth, team] of [
-    ['missing', null, false],
-    ['invalid', '{', false],
-    ['personal', '{"loggedIn":true,"subscriptionType":"max"}', false],
-    ['unknown', '{"loggedIn":true,"subscriptionType":"other"}', false],
-    ['logged-out', '{"loggedIn":false,"subscriptionType":"team"}', false],
-    ['team', '{"loggedIn":true,"subscriptionType":"team","email":"private@example.test"}', true],
+  for (const [name, auth, label] of [
+    ['missing', null, null],
+    ['invalid', '{', null],
+    ...['free', 'pro', 'max'].map(subscriptionType =>
+      [subscriptionType, JSON.stringify({ loggedIn: true, subscriptionType }), 'claude']),
+    ['unknown', '{"loggedIn":true,"subscriptionType":"other"}', null],
+    ['logged-out', '{"loggedIn":false,"subscriptionType":"team"}', null],
+    ['team', '{"loggedIn":true,"subscriptionType":"team","email":"private@example.test"}', 'claude-team'],
   ]) {
     if (auth) await writeFile(join(dir, 'auth.json'), auth);
     const { code, stderr } = await runWithLog(name, ['--reviewer', 'claude:second']);
@@ -86,13 +87,13 @@ test('PR 用に Claude Team の判定だけを残し、認証状態を取得で�
     const raw = await readFile(join(dir, name, 'manifest.json'), 'utf8');
     assert.doesNotMatch(raw + stderr, /private@example/);
     const manifest = JSON.parse(raw);
-    assert.deepEqual(manifest.claudeTeam, { lead: team, reviewer: team }, name);
+    assert.deepEqual(manifest.claudeLabels, { lead: label, reviewer: label }, name);
     assert.deepEqual(manifest.reviewers.map(r => r.cli), ['claude', 'claude']);
   }
-  assert.equal((await readFile(join(dir, 'calls'), 'utf8')).trim().split('\n').length, 6);
+  assert.equal((await readFile(join(dir, 'calls'), 'utf8')).trim().split('\n').length, 8);
 });
 
-test('主担当とレビュアーが異なる Claude CLI を使う場合は Team の判定を分ける', async t => {
+test('主担当とレビュアーが異なる Claude CLI を使う場合は表示名を分ける', async t => {
   const { dir, runWithLog } = await setup();
   t.after(() => rm(dir, { recursive: true, force: true }));
   const lead = join(dir, 'lead');
@@ -103,7 +104,7 @@ echo '{"loggedIn":true,"subscriptionType":"team"}'
   const { code, stderr } = await runWithLog('out', [], lead);
   assert.equal(code, 0, stderr);
   const manifest = JSON.parse(await readFile(join(dir, 'out', 'manifest.json'), 'utf8'));
-  assert.deepEqual(manifest.claudeTeam, { lead: true, reviewer: false });
+  assert.deepEqual(manifest.claudeLabels, { lead: 'claude-team', reviewer: 'claude' });
 });
 
 test('--prはリポジトリをキャッシュにクローンし、PRのheadを読ませ、資料をPRから補う', async () => {
