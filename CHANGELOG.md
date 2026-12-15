@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.9.3](https://github.com/yuki777/review-team/compare/v4.9.2...v4.9.3) - 2026-12-15
+
+- 窓口で日本語を優先し、レビュー・検証の委任先を実装者と別のプロバイダーに限定する by @yuki777 in https://github.com/yuki777/review-team/pull/217
+
 ## [v4.9.2](https://github.com/yuki777/review-team/compare/v4.9.1...v4.9.2) - 2026-12-14
 
 - rt --loop の各 scan 開始時に主担当とレビュアーの CLI・モデル・effort を表示する by @yuki777 in https://github.com/yuki777/review-team/pull/215
