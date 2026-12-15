@@ -8,7 +8,7 @@ pstack の [interrogate](https://github.com/cursor/plugins/tree/main/pstack/skil
 
 - Node.js 22 以降、macOS または Linux
 - 使うレビュアーの CLI と、それぞれのログイン。既定は `claude`・`codex`（GPT 6.3 Astra には Codex CLI 0.177.0 以降、GPT 6.2 Sol には 0.166.0 以降が必要）
-- Gemini 4 Neon を加える場合は `agy`（Antigravity CLI。1.5.12 で確かめた）と、Neon を使える契約。`agy models` に `gemini-4-neon-*` が出なければ、agy を更新してください。agy には OS のサンドボックスが無く、書き込みとコマンド実行はスキルが渡すエージェント定義で止めています。agy はクローンをファイル単位で読めますが、一覧と検索はできません。レビュー対象のコードは Google にも送られます
+- Gemini 4 Neon を加える場合は `agy`（Antigravity CLI。1.5.12 で確かめた）と、Neon を使える契約。`agy models` に `gemini-4-neon-*` が出なければ、agy を更新してください。agy には OS のサンドボックスが無く、書き込みとコマンド実行はスキルが渡すエージェント定義で止めています。agy はクローンをファイル単位で読めますが、一覧と検索はできません。agy 1.5.31 は `.git` の中を読むときにも承認を求め、headless では自動で拒否されてレビューが空で終わるので、スキルはそのクローンだけを読める許可を、その実行限りの設定（`--settings`）で渡します。ふだんの settings.json は変えません。レビュー対象のコードは Google にも送られます
 
 ## インストール
 

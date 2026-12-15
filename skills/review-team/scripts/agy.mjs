@@ -39,9 +39,14 @@ export const agy = {
     return {
       cwd: workDir,
       // The prompt can be larger than the argv limit, so it is sent as one stream-json turn on stdin.
+      // agy 1.5.31 asks before reading hidden or VCS paths such as .git, even inside --add-dir, and
+      // headless mode auto-denies the request and ends with an empty response. A session-only allow
+      // rule for the snapshot (a folder rule covers its .git; a /** glob does not) keeps the user's
+      // settings.json untouched and grants nothing outside the read-only clone.
       args: ['--input-format', 'stream-json', '--output-format', 'stream-json',
         '--model', model, '--effort', effort, '--agent', agentName, '--disable-slash-commands',
-        ...(repo ? ['--add-dir', repo] : [])],
+        ...(repo ? ['--add-dir', repo,
+          '--settings', JSON.stringify({ permissions: { allow: [`read_file(${repo})`] } })] : [])],
       env: {},
       stdin: `${JSON.stringify({ event: 'user', message: { content: prompt } })}\n`,
     };
