@@ -140,6 +140,7 @@ CLAUDE_CONFIG_DIR="$HOME/.claude-work" rt <PR-URL>
 ```
 
 - **効く範囲**: 主担当と claude のレビュアーが、そのディレクトリのアカウントで動く。`rt --loop` に付けると、見つけた PR のレビューにも効く。`/review-team` を直接呼ぶときは、`CLAUDE_CONFIG_DIR` を付けて起動した claude のセッションから呼ぶ。codex と agy のレビュアーは、それぞれの CLI のログインのままで変わらない。
+- **PR 総評での表示**: PR レビューの実行時に `claude auth status --json` でログイン済みの Team 契約を確認できた場合、総評末尾では Claude のレビュアーを `claude-team:claude-fable-5-2:xhigh`、Claude Code の主担当を `claude-team:claude-opus-5-5:xhigh` のように表示する。`claude-team` は表示専用で、設定の CLI 名は `claude` のまま。Personal や判定不能の場合は通常表記のままレビューを続ける。認証情報のうち記録するのは Team かどうかの判定だけで、メールアドレスや組織名は載せない。
 - **ウォッチの再レビュー**: 登録したときの `CLAUDE_CONFIG_DIR` を PR ごとに覚え、再レビューも同じアカウントで動かす。付けずに登録した PR は、既定のディレクトリ（`~/.claude`）のまま。登録済みの PR では変わらないので、変えるには `node ~/.agents/skills/review-team/scripts/watch-pr.mjs remove <PR-URL>` で外してから `rt` をやり直す（head がレビュー済みなら `--force` を付ける）。
 - **スキルの置き場所**: 設定ディレクトリを変えると、個人用スキルもそのディレクトリの `skills/` から探すようになり、`~/.claude/skills/` のものは見えない（claude 2.1.340 で確かめた）。そこにも review-team へのリンクを張っておく。
 

@@ -168,7 +168,18 @@ resolve する <n> 件、開けたままにする <m> 件。
 
 `<リード>` は、ホストが示す自分のモデル ID と effort を `<model>:<effort>` の形で書く。ホストが effort を示していなければ effort を省く。モデルも示されていなければ「リード」とだけ書く。自己紹介や推測で補わない。
 
-例:
+総評末尾の自動レビュー表記に限り、manifest の `claudeTeam` を次のように反映する。判定が欠けている場合や `false` の場合は上記の通常表記を使う。投稿時に再照会したり、設定ディレクトリ名から推測したりしない。
+
+- `claudeTeam.reviewer` が `true` なら、`cli` が `claude` のレビュアー全員の表示を `claude-team:<requestedModel>:<requestedEffort>` にする。他の CLI の表示は変えない。
+- `claudeTeam.lead` が `true` で、主担当が Claude Code かつモデル ID が分かる場合だけ、リードの表示の先頭に `claude-team:` を付ける。
+
+Claude Team の例:
+
+```markdown
+[review-team v4.9.3](https://github.com/yuki777/review-team)による自動レビューです。`claude-team:claude-fable-5-2:xhigh`、`codex:gpt-6.3-astra:xhigh`、`agy:gemini-4-neon:xhigh` に同じ入力でレビューさせ、`claude-team:claude-opus-5-5:xhigh` が指摘を検証しました。
+```
+
+通常の例:
 
 ```markdown
 [review-team v0.1.0-6-g5f64b59](https://github.com/yuki777/review-team)による自動レビューです。`claude:claude-fable-5-1:high`、`codex:gpt-6-astra:high`、`codex:gpt-6.1-sol:high`（失敗: timeout）に同じ入力でレビューさせ、`claude-opus-5-5` が指摘を検証しました。
