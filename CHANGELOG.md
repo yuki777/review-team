@@ -1,5 +1,10 @@
 # Changelog
 
+## [v4.9.5](https://github.com/yuki777/review-team/compare/v4.9.4...v4.9.5) - 2026-12-15
+
+- PR 総評で Claude の主担当とレビュアーに契約別の表示名を付ける by @yuki777 in https://github.com/yuki777/review-team/pull/221
+- tagpr のリリース PR のマージ・リリース許可を窓口の運用に追記する by @yuki777 in https://github.com/yuki777/review-team/pull/223
+
 ## [v4.9.4](https://github.com/yuki777/review-team/compare/v4.9.3...v4.9.4) - 2026-12-15
 
 - agy にクローンだけを読める許可を実行限りの設定で渡し、.git の読み取りで空のレビューになるのを防ぐ by @yuki777 in https://github.com/yuki777/review-team/pull/219
