@@ -110,7 +110,7 @@ test('agyが機械可読な結果を出さずに終わったらstderrから種�
   assert.equal(result.error.kind, 'auth_error');
 });
 
-test('agyには読み取り専用のエージェント定義を作業場所に書いて--agentで指定し、--add-dirはリポジトリがあるときだけ付ける', async () => {
+test('agyには読み取り専用のエージェント定義を作業場所に書いて--agentで指定し、--add-dirとクローンだけの読み取り許可はリポジトリがあるときだけ付ける', async () => {
   const names = new Set();
   for (const repo of [undefined, '/tmp/snapshot']) {
     const workDir = await mkdtemp(join(tmpdir(), 'review-team-test-'));
@@ -122,7 +122,8 @@ test('agyには読み取り専用のエージェント定義を作業場所に�
     names.add(name);
     assert.deepEqual(args, ['--input-format', 'stream-json', '--output-format', 'stream-json',
       '--model', 'gemini-4-neon', '--effort', 'xhigh', '--agent', name, '--disable-slash-commands',
-      ...(repo ? ['--add-dir', repo] : [])]);
+      ...(repo ? ['--add-dir', repo,
+        '--settings', '{"permissions":{"allow":["read_file(/tmp/snapshot)"]}}'] : [])]);
     assert.deepEqual(JSON.parse(stdin), { event: 'user', message: { content: '資料' } });
     const definition = await readFile(join(workDir, '.agents', 'agents', `${name}.md`), 'utf8');
     assert.match(definition, new RegExp(`^name: ${name}$`, 'm'));
