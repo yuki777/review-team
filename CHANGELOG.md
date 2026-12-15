@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.9.4](https://github.com/yuki777/review-team/compare/v4.9.3...v4.9.4) - 2026-12-15
+
+- agy にクローンだけを読める許可を実行限りの設定で渡し、.git の読み取りで空のレビューになるのを防ぐ by @yuki777 in https://github.com/yuki777/review-team/pull/219
+
 ## [v4.9.3](https://github.com/yuki777/review-team/compare/v4.9.2...v4.9.3) - 2026-12-15
 
 - 窓口で日本語を優先し、レビュー・検証の委任先を実装者と別のプロバイダーに限定する by @yuki777 in https://github.com/yuki777/review-team/pull/217
