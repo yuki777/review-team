@@ -39,9 +39,14 @@ esac
 `);
   await chmod(join(bin, 'gh'), 0o755);
   const report = join(dir, 'report');
-  const cli = join(dir, 'fake-claude');
+  const cli = join(bin, 'claude');
   await writeFile(cli, `#!/bin/sh
 [ "$1" = --version ] && { echo fake 1; exit 0; }
+if [ "$*" = "auth status --json" ]; then
+  echo auth >> "${dir}/calls"
+  cat "${dir}/auth.json"
+  exit $?
+fi
 while [ $# -gt 0 ]; do [ "$1" = --add-dir ] && clone="$2"; shift; done
 cat "$clone/lib.js" > "${report}"
 echo '{"type":"result","subtype":"success","is_error":false,"result":"指摘なし","modelUsage":{}}'
@@ -49,9 +54,10 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"指摘な�
   await chmod(cli, 0o755);
 
   const state = join(dir, 'state');
-  const runWithLog = async (output, extraArgs = []) => {
+  const runWithLog = async (output, extraArgs = [], lead = cli) => {
     const child = spawn(process.execPath, [runner, '--pr', '7', '--output', join(dir, output), '--reviewer', 'claude:m', ...extraArgs], {
-      stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: dir, XDG_STATE_HOME: state, REVIEW_TEAM_CLAUDE_CLI: cli },
+      stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: dir, XDG_STATE_HOME: state,
+        REVIEW_TEAM_CLAUDE_CLI: cli, REVIEW_TEAM_LEAD_CLI: lead },
     });
     let stderr = '';
     child.stderr.on('data', chunk => { stderr += chunk; });
@@ -62,6 +68,44 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"指摘な�
   const cache = join(state, 'review-team', 'repos', 'example.test', 'acme', 'widget');
   return { dir, head, headFile, git, remote, ghLog, report, cache, run, runWithLog };
 }
+
+test('PR 用に Claude の表示名だけを残し、認証状態を取得できなくてもレビューを続ける', async t => {
+  const { dir, runWithLog } = await setup();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  for (const [name, auth, label] of [
+    ['missing', null, null],
+    ['invalid', '{', null],
+    ...['free', 'pro', 'max'].map(subscriptionType =>
+      [subscriptionType, JSON.stringify({ loggedIn: true, subscriptionType }), 'claude']),
+    ['unknown', '{"loggedIn":true,"subscriptionType":"other"}', null],
+    ['logged-out', '{"loggedIn":false,"subscriptionType":"team"}', null],
+    ['team', '{"loggedIn":true,"subscriptionType":"team","email":"private@example.test"}', 'claude-team'],
+  ]) {
+    if (auth) await writeFile(join(dir, 'auth.json'), auth);
+    const { code, stderr } = await runWithLog(name, ['--reviewer', 'claude:second']);
+    assert.equal(code, 0, stderr);
+    const raw = await readFile(join(dir, name, 'manifest.json'), 'utf8');
+    assert.doesNotMatch(raw + stderr, /private@example/);
+    const manifest = JSON.parse(raw);
+    assert.deepEqual(manifest.claudeLabels, { lead: label, reviewer: label }, name);
+    assert.deepEqual(manifest.reviewers.map(r => r.cli), ['claude', 'claude']);
+  }
+  assert.equal((await readFile(join(dir, 'calls'), 'utf8')).trim().split('\n').length, 8);
+});
+
+test('主担当とレビュアーが異なる Claude CLI を使う場合は表示名を分ける', async t => {
+  const { dir, runWithLog } = await setup();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const lead = join(dir, 'lead');
+  await writeFile(lead, `#!/bin/sh
+echo '{"loggedIn":true,"subscriptionType":"team"}'
+`, { mode: 0o755 });
+  await writeFile(join(dir, 'auth.json'), '{"loggedIn":true,"subscriptionType":"max"}');
+  const { code, stderr } = await runWithLog('out', [], lead);
+  assert.equal(code, 0, stderr);
+  const manifest = JSON.parse(await readFile(join(dir, 'out', 'manifest.json'), 'utf8'));
+  assert.deepEqual(manifest.claudeLabels, { lead: 'claude-team', reviewer: 'claude' });
+});
 
 test('--prはリポジトリをキャッシュにクローンし、PRのheadを読ませ、資料をPRから補う', async () => {
   const { dir, head, ghLog, report, cache, run } = await setup();
