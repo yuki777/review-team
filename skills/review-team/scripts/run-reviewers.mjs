@@ -33,6 +33,7 @@ node run-reviewers.mjs --packet <JSONファイル> --output <新規ディレク�
   --timeout <秒>                各CLIの制限時間（既定 1200、最大3600）
   --list-reviewers             レビュアーを起動せず、既定のレビュアー（--reviewer を付ければその一覧）を
                                <cli>:<model>:<effort> の形で1行ずつ出して終わる
+  --loop-plan <model>:<effort> rt --loop 用に、Claude の契約を確認して主担当とレビュアーの使用予定を表示する
   --help                       説明のみ表示
 
 資料: {"intent":"変更の意図","diff":"差分または変更コード","context":[{"path":"パス","content":"周辺コード"}]}（--pr のときは省略可）
@@ -43,11 +44,12 @@ node run-reviewers.mjs --packet <JSONファイル> --output <新規ディレク�
 async function loadInput() {
   const { values } = parseArgs({ options: {
     packet: { type: 'string' }, output: { type: 'string' },
-    reviewer: { type: 'string', multiple: true },
+    reviewer: { type: 'string', multiple: true }, 'loop-plan': { type: 'string' },
     timeout: { type: 'string', default: '1200' },
     repo: { type: 'string' }, ref: { type: 'string', default: 'HEAD' }, pr: { type: 'string' }, 'list-reviewers': { type: 'boolean' }, help: { type: 'boolean' },
   } });
   if (values.help) return null;
+  if (values['loop-plan']) return { lead: values['loop-plan'], reviewers: await loadReviewers(values.reviewer) };
   if (values['list-reviewers']) return { listed: await loadReviewers(values.reviewer) };
   if (process.env.REVIEW_TEAM_DEPTH) throw new Error('子レビューからのreview-team再起動は禁止です。');
   if (process.platform === 'win32') throw new Error('このランナーはPOSIX環境で実行してください。');
@@ -283,13 +285,22 @@ async function claudeLabel(command, cwd, signal) {
   }
 }
 
-async function claudeLabels(reviewers, cwd, signal) {
-  const lead = process.env.REVIEW_TEAM_LEAD_CLI || claude.command;
+async function claudeLabels(reviewers, cwd, signal, lead = process.env.REVIEW_TEAM_LEAD_CLI || claude.command) {
   const reviewer = process.env.REVIEW_TEAM_CLAUDE_CLI || claude.command;
   const leadStatus = claudeLabel(lead, cwd, signal);
   const reviewerStatus = !reviewers.some(r => r.cli === 'claude') ? null
     : lead === reviewer ? leadStatus : claudeLabel(reviewer, cwd, signal);
   return { lead: await leadStatus, reviewer: await reviewerStatus };
+}
+
+async function loopPlan({ lead, reviewers }) {
+  // rt starts the lead with the claude command on PATH. Only watch-pr can override it.
+  const labels = await claudeLabels(reviewers, tmpdir(), undefined, claude.command);
+  const members = reviewers.map(({ cli, model, effort }) => {
+    const label = cli === 'claude' ? labels.reviewer ?? cli : cli;
+    return `${label}:${model}:${effort}`;
+  });
+  return `使用予定 主担当 ${labels.lead ?? 'claude'}:${lead} / レビュアー ${members.join(', ')}`;
 }
 
 async function review({ id, cli, model, effort }, input, workRoot, abortSignal) {
@@ -385,6 +396,7 @@ async function main() {
   try {
     input = await loadInput();
     if (!input) { console.log(help); return; }
+    if (input.lead) { console.log(await loopPlan(input)); return; }
     if (input.listed) {
       for (const { cli, model, effort } of input.listed) console.log(`${cli}:${model}:${effort}`);
       return;

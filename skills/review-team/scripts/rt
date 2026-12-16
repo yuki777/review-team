@@ -136,6 +136,7 @@ usage() {
 別のアカウントで使う:
   環境変数 CLAUDE_CONFIG_DIR で Claude Code の設定ディレクトリを指定して実行すると（ログインするアカウントも
   ディレクトリごとに分かれる）、主担当と claude のレビュアーが、そのディレクトリのアカウントで動く。--loop でも同じ。
+  --loop の使用予定では、Team 契約を確認できた Claude を claude-team と表示する。
   ウォッチは登録したときの CLAUDE_CONFIG_DIR を PR ごとに覚え、再レビューも同じアカウントで動かす。
   登録済みの PR では変わらない。変えるには watch-pr.mjs remove <PR-URL> で外してから、rt をやり直す
   （head がレビュー済みなら --force を付ける）。
@@ -322,9 +323,8 @@ if [ -n "$LOOP" ]; then
     hash -r
     warn_if_outdated
     # reviewer_args は検証済みの --reviewer と CLI:モデル:effort の組。指定がなければ最新の設定を読む。
-    if reviewers="$(node "$(script_dir)/run-reviewers.mjs" --list-reviewers $reviewer_args)"; then
-      printf '%s 使用予定 主担当 claude:%s:%s / レビュアー %s\n' \
-        "$(date '+%Y-%m-%d %H:%M:%S')" "$lead_model" "$lead_effort" "${reviewers//$'\n'/, }"
+    if plan="$(node "$(script_dir)/run-reviewers.mjs" --loop-plan "$lead_model:$lead_effort" $reviewer_args)"; then
+      printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$plan"
     fi
     # scan が失敗しても（gh の一時的な失敗など）、次の回にまた試す
     node "$scanner" scan ${ORG:+--org "$ORG"}$REPOS ${TEAM:+--team "$TEAM"} ${WITH_CONSIDER:+--with-consider} || true
