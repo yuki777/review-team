@@ -283,17 +283,17 @@ const writeConfig = async (dir, config) => {
 };
 
 // The fake node records each scan it is started with, and the fake sleep records its seconds and stops the loop.
-// rt's questions about the config file (config.mjs and --list-reviewers) go to the real node. config is written as config.json.
+// rt's questions about the config file (config.mjs and run-reviewers.mjs) go to the real node. config is written as config.json.
 // With vanishingNode, another fake node comes first in PATH, marks its scan with "vanishing" and then deletes itself,
 // and the loop stops at the second sleep instead of the first.
-async function loop(args, config, { vanishingNode = false, resetConfig = false } = {}) {
+async function loop(args, config, { vanishingNode = false, resetConfig = false, profile = 'max' } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'review-team-loop-'));
   const bin = join(dir, 'bin');
   const path = [bin];
   await mkdir(bin);
   if (config !== undefined) await writeConfig(dir, config);
   const fakeNode = (mark, afterScan) => `#!/bin/sh
-case "$*" in *config.mjs*|*--list-reviewers*) exec "${process.execPath}" "$@" ;; esac
+case "$*" in *config.mjs*|*run-reviewers.mjs*) exec "${process.execPath}" "$@" ;; esac
 echo "${mark}$*" >> "${join(dir, 'node.log')}"\n${afterScan}exit 2\n`;
   await writeFile(join(bin, 'node'), fakeNode('', ''));
   if (vanishingNode) {
@@ -306,17 +306,26 @@ echo "${mark}$*" >> "${join(dir, 'node.log')}"\n${afterScan}exit 2\n`;
   await writeFile(join(bin, 'sleep'), `#!/bin/sh\necho "$1" >> "${join(dir, 'sleep.log')}"
 ${resetConfig ? `rm -f "${join(dir, 'config', 'review-team', 'config.json')}"` : ''}
 if [ $(wc -l < "${join(dir, 'sleep.log')}") -ge ${vanishingNode || resetConfig ? 2 : 1} ]; then kill $PPID; fi\n`);
-  await writeFile(join(bin, 'claude'), `#!/bin/sh\ntouch "${join(dir, 'claude.log')}"\n`);
+  await writeFile(join(bin, 'claude'), `#!/bin/sh
+if [ "$*" = "auth status --json" ]; then
+  echo auth >> "${join(dir, 'auth.log')}"
+  [ "$CLAUDE_CONFIG_DIR" = "error" ] && exit 1
+  printf '{"loggedIn":true,"subscriptionType":"%s"}\\n' "$CLAUDE_CONFIG_DIR"
+  exit 0
+fi
+touch "${join(dir, 'claude.log')}"
+`);
   await writeFile(join(bin, 'gh'), `#!/bin/sh\necho v0.0.1\n`);
   for (const name of ['node', 'sleep', 'claude', 'gh']) await chmod(join(bin, name), 0o755);
   const child = spawn('bash', [wrapper, ...args], { stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, PATH: `${path.join(':')}:${process.env.PATH}`, XDG_STATE_HOME: join(dir, 'state'), XDG_CONFIG_HOME: join(dir, 'config') } });
+    env: { ...process.env, CLAUDE_CONFIG_DIR: profile, REVIEW_TEAM_CLAUDE_CLI: 'claude',
+      PATH: `${path.join(':')}:${process.env.PATH}`, XDG_STATE_HOME: join(dir, 'state'), XDG_CONFIG_HOME: join(dir, 'config') } });
   let stdout = '', stderr = '';
   child.stdout.on('data', chunk => { stdout += chunk; });
   child.stderr.on('data', chunk => { stderr += chunk; });
   const code = await new Promise(resolve => child.on('exit', (exitCode, signal) => resolve(exitCode ?? signal)));
   const read = name => readFile(join(dir, name), 'utf8').then(text => text.trimEnd().split('\n'), () => []);
-  return { code, stdout, stderr, scans: await read('node.log'), sleeps: await read('sleep.log'), claude: (await read('claude.log')).length > 0 };
+  return { code, stdout, stderr, auth: await read('auth.log'), scans: await read('node.log'), sleeps: await read('sleep.log'), claude: (await read('claude.log')).length > 0 };
 }
 
 const scanner = new URL('../skills/review-team/scripts/scan-prs.mjs', import.meta.url).pathname;
@@ -334,6 +343,23 @@ test('--loopはscanごとに使用予定を表示し、設定の変更と--team�
   assert.equal(claude, false);
   const team = await loop([...args, '--team', 'opus:max-sol'], config);
   assert.equal(team.stdout.trimEnd().slice(20), lead + 'claude:claude-opus-5-5:max, codex:gpt-6.2-sol:high');
+});
+
+test('--loopは各scanで契約を確認し、主担当とClaudeのレビュアーだけにTeamの表示名を使う', async () => {
+  const args = ['--loop', '--org', 'acme', '--team', 'fable:xhigh-astra:xhigh-neon:xhigh'];
+  const result = await loop(args, undefined, { profile: 'team', resetConfig: true });
+  const expected = '使用予定 主担当 claude-team:claude-opus-5-5:xhigh / レビュアー claude-team:claude-fable-5-2:xhigh, codex:gpt-6.3-astra:xhigh, agy:gemini-4-neon:xhigh';
+  assert.deepEqual(result.stdout.trimEnd().split('\n').map(line => line.slice(20)), [expected, expected]);
+  assert.deepEqual(result.auth, ['auth', 'auth']);
+  assert.equal(result.claude, false);
+  assert.equal(result.scans.length, 2);
+});
+
+test('--loopは契約を取得できなくても使用予定を表示してscanする', async () => {
+  const result = await loop(['--loop', '--org', 'acme', '--team', 'opus'], undefined, { profile: 'error' });
+  assert.deepEqual(result.auth, ['auth']);
+  assert.match(result.stdout, /使用予定 主担当 claude:claude-opus-5-5:xhigh .*レビュアー claude:claude-opus-5-5:high/);
+  assert.equal(result.scans.length, 1);
 });
 
 test('--loopはscanに組織・リポジトリ・チーム・--with-considerを渡し、scanが失敗しても待ってから繰り返す', async () => {
