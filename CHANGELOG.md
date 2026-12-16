@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.9.6](https://github.com/yuki777/review-team/compare/v4.9.5...v4.9.6) - 2026-12-16
+
+- rt --loop の使用予定でも Claude Team の主担当とレビュアーを区別する by @yuki777 in https://github.com/yuki777/review-team/pull/224
+
 ## [v4.9.5](https://github.com/yuki777/review-team/compare/v4.9.4...v4.9.5) - 2026-12-15
 
 - PR 総評で Claude の主担当とレビュアーに契約別の表示名を付ける by @yuki777 in https://github.com/yuki777/review-team/pull/221
