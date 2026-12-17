@@ -1,6 +1,6 @@
 # review-team
 
-同じ変更を、Claude Code・Codex・Antigravity の CLI で動かす複数のモデルに独立してレビューさせ、主担当の AI が全指摘を根拠付きで判定するスキルです。コードは変更しません。
+同じ変更を、Claude Code・Codex・Grok・Antigravity の CLI で動かす複数のモデルに独立してレビューさせ、主担当の AI が全指摘を根拠付きで判定するスキルです。コードは変更しません。
 
 pstack の [interrogate](https://github.com/cursor/plugins/tree/main/pstack/skills/interrogate) をもとにしています。pstack のインストールは不要です。
 
@@ -8,6 +8,7 @@ pstack の [interrogate](https://github.com/cursor/plugins/tree/main/pstack/skil
 
 - Node.js 22 以降、macOS または Linux
 - 使うレビュアーの CLI と、それぞれのログイン。既定は `claude`・`codex`（GPT 6.3 Astra には Codex CLI 0.177.0 以降、GPT 6.2 Sol には 0.166.0 以降が必要）
+- Grok 4.7 を加える場合は `grok`（2.0.21 で確認）にログインし、`grok models` に `grok-4.7` があることを確認してください。レビュー資料や参照したコードは Grok のサービスに送られます。読み取り制限には CLI のツール設定と権限ルールを使います。OS による隔離はありません。
 - Gemini 4 Neon を加える場合は `agy`（Antigravity CLI。1.5.12 で確かめた）と、Neon を使える契約。`agy models` に `gemini-4-neon-*` が出なければ、agy を更新してください。agy には OS のサンドボックスが無く、書き込みとコマンド実行はスキルが渡すエージェント定義で止めています。agy はクローンをファイル単位で読めますが、一覧と検索はできません。agy 1.5.31 は `.git` の中を読むときにも承認を求め、headless では自動で拒否されてレビューが空で終わるので、スキルはそのクローンだけを読める許可を、その実行限りの設定（`--settings`）で渡します。ふだんの settings.json は変えません。レビュー対象のコードは Google にも送られます
 
 ## インストール
@@ -55,7 +56,7 @@ npx skills remove review-team -g
 | `--comment` | プレビューの承認を待たずに PR へ投稿する（Act On をインラインコメントと総評に。Noted と Dismissed は投稿せず、Consider も `--with-consider` が無ければ投稿しない）。付けなくても、レビュー後に「PR にコメントして」と頼めばプレビューを見せてから投稿する |
 | `--with-consider` | Consider も PR に投稿する（既定は Act On だけ） |
 | `--watch` | 投稿後も PR を見回り、push のたびに自動で再レビューして投稿する（1分ごとの見回りを launchd に登録。PR のマージかクローズ、12時間、再レビュー5回のどれかで解除） |
-| `--reviewer <cli>:<model>:<effort>` | レビュアーを指定する（1人につき1つ。既定の一覧を丸ごと置き換える）。`cli` は `claude` / `codex` / `agy` |
+| `--reviewer <cli>:<model>:<effort>` | レビュアーを指定する（1人につき1つ。既定の一覧を丸ごと置き換える）。`cli` は `claude` / `codex` / `grok` / `agy` |
 | 言葉での指定 | 「Sol も加えて」「Claude は effort max で」「制限時間30分で」「コミット abc123 の状態で」なども、主担当がオプションに変換する |
 
 既定のレビュアーは Claude Fable 5.2・Codex GPT 6.3 Astra（effort はどちらも xhigh）で、スキル同梱の [config/default.json](skills/review-team/config/default.json) にあります。自分用の既定に変えるには、下の[設定ファイル](#設定ファイル)に書きます。
@@ -70,6 +71,7 @@ mkdir -p ~/.local/bin && ln -s ~/.agents/skills/review-team/scripts/rt ~/.local/
 ### rtスクリプトでreview-teamを実行する
 ```
 rt <PR-URL>
+rt --team neon:xhigh-grok:xhigh <PR-URL>
 ```
 
 各オプションの詳しい説明・メンバーの一覧・例は `rt --help` で見られます。
@@ -79,7 +81,7 @@ rt は起動のたび（`--loop` では scan のたび）に GitHub の最新リ
 | 引数・オプション | 付けると何が起こるか |
 | --- | --- |
 | `<PR-URL>` | その PR をレビューして投稿し、以後の push も自動で再レビューする |
-| `--team <TEAM>` | レビュアーを、既定（設定ファイルの `reviewers`、無ければスキル同梱の config/default.json）の代わりに TEAM の顔ぶれにする。TEAM はメンバー名の `-` つなぎ（例: `opus-sol`、`opus:max-sol:xhigh`）。メンバーは `opus` `fable` `sol` `astra` `neon`、`:<effort>` を省くと high。一覧と使える effort は `rt --help` |
+| `--team <TEAM>` | レビュアーを、既定（設定ファイルの `reviewers`、無ければスキル同梱の config/default.json）の代わりに TEAM の顔ぶれにする。TEAM はメンバー名の `-` つなぎ（例: `opus-sol`、`opus:max-sol:xhigh`）。メンバーは `opus` `fable` `sol` `astra` `neon` `grok`、`:<effort>` を省くと high。一覧と使える effort は `rt --help` |
 | `--with-consider` | Act On に加えて Consider も PR に投稿する（付けないと Act On だけ） |
 | `--force` | head がレビュー済みでも、もう一度レビューして投稿する（実行中のレビューがあれば、付けても見送る） |
 | `--print` | 対話画面を出さずに `claude -p` で動かし、レビューと投稿が終わるまで待ってから戻る（launchd などから呼ぶとき用） |
@@ -139,7 +141,7 @@ Claude Code は、環境変数 `CLAUDE_CONFIG_DIR` で設定ディレクトリ�
 CLAUDE_CONFIG_DIR="$HOME/.claude-work" rt <PR-URL>
 ```
 
-- **効く範囲**: 主担当と claude のレビュアーが、そのディレクトリのアカウントで動く。`rt --loop` に付けると、見つけた PR のレビューにも効く。`/review-team` を直接呼ぶときは、`CLAUDE_CONFIG_DIR` を付けて起動した claude のセッションから呼ぶ。codex と agy のレビュアーは、それぞれの CLI のログインのままで変わらない。
+- **効く範囲**: 主担当と claude のレビュアーが、そのディレクトリのアカウントで動く。`rt --loop` に付けると、見つけた PR のレビューにも効く。`/review-team` を直接呼ぶときは、`CLAUDE_CONFIG_DIR` を付けて起動した claude のセッションから呼ぶ。codex・grok・agy のレビュアーは、それぞれの CLI のログインのままで変わらない。
 - **PR 総評での表示**: PR レビュー時に `claude auth status --json` で契約を確認し、総評末尾で Claude Code の主担当とレビュアーのモデル名に Personal（Free・Pro・Max）なら `claude:`、Team なら `claude-team:` を付ける。たとえば主担当は `claude:claude-opus-5-5:xhigh` または `claude-team:claude-opus-5-5:xhigh` になる。判定できなければ主担当はモデル名から、レビュアーは `claude:` から書き始める。認証結果から記録するのは表示名だけで、設定の CLI 名は `claude` のまま。
 - **ウォッチの再レビュー**: 登録したときの `CLAUDE_CONFIG_DIR` を PR ごとに覚え、再レビューも同じアカウントで動かす。付けずに登録した PR は、既定のディレクトリ（`~/.claude`）のまま。登録済みの PR では変わらないので、変えるには `node ~/.agents/skills/review-team/scripts/watch-pr.mjs remove <PR-URL>` で外してから `rt` をやり直す（head がレビュー済みなら `--force` を付ける）。
 - **スキルの置き場所**: 設定ディレクトリを変えると、個人用スキルもそのディレクトリの `skills/` から探すようになり、`~/.claude/skills/` のものは見えない（claude 2.1.340 で確かめた）。そこにも review-team へのリンクを張っておく。
@@ -168,7 +170,7 @@ mkdir -p ~/.claude-work/skills && ln -s ~/.agents/skills/review-team ~/.claude-w
 
 | キー | 内容 |
 | --- | --- |
-| `reviewers` | 既定のレビュアー。形はスキル同梱の [config/default.json](skills/review-team/config/default.json) の `reviewers` と同じで、`cli` は `claude` / `codex` / `agy`、`effort` を省くと high。`rt` にも `/review-team` にも効く |
+| `reviewers` | 既定のレビュアー。形はスキル同梱の [config/default.json](skills/review-team/config/default.json) の `reviewers` と同じで、`cli` は `claude` / `codex` / `grok` / `agy`、`effort` を省くと high。`rt` にも `/review-team` にも効く |
 | `loop.org` | `rt --loop` で探す組織。`loop.repos` と一緒には書けない |
 | `loop.repos` | `rt --loop` で探すリポジトリ（`owner/name` の配列） |
 | `loop.interval` | `rt --loop` で scan と scan の間に待つ分（1以上の整数） |

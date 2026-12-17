@@ -129,6 +129,7 @@ usage() {
   fable  claude:claude-fable-5-2   low medium high xhigh max
   sol    codex:gpt-6.2-sol         low medium high xhigh max ultra
   astra  codex:gpt-6.3-astra       low medium high xhigh max ultra
+  grok   grok:grok-4.7             low medium high xhigh
   neon   agy:gemini-4-neon         low medium high xhigh
 
   neon は Antigravity CLI（agy）で動く。agy のログインと、Neon を使える契約が要る。
@@ -164,7 +165,7 @@ USAGE
 }
 
 # チームのメンバー名を <cli>:<model> と、使える effort に対応付ける
-# （effort は claude 2.1.312、openai/codex の models.json（2026-12-11）、agy 1.5.12 で確かめた値。
+# （effort は claude 2.1.312、openai/codex の models.json（2026-12-11）、grok 2.0.21、agy 1.5.12 で確かめた値。
 #   gpt-6.2-sol は codex 0.166.0 以降、gpt-6.3-astra は codex 0.177.0 以降が要る。
 #   gpt-6.3-astra の persistent は推論の深さではなく、長い作業を続けさせるモード（API には disabled として送られる）なので、
 #   制限時間の中で1回答えるレビュアーには入れない）
@@ -174,6 +175,7 @@ member_spec() {
     fable) echo "claude:claude-fable-5-2 low medium high xhigh max" ;;
     sol)   echo "codex:gpt-6.2-sol low medium high xhigh max ultra" ;;
     astra) echo "codex:gpt-6.3-astra low medium high xhigh max ultra" ;;
+    grok)  echo "grok:grok-4.7 low medium high xhigh" ;;
     neon)  echo "agy:gemini-4-neon low medium high xhigh" ;;
     *) return 1 ;;
   esac
