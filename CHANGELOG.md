@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.9.9](https://github.com/yuki777/review-team/compare/v4.9.8...v4.9.9) - 2026-12-17
+
+- レビュー用クローンを読み取り専用にする前に afterClone フックを実行する by @yuki777 in https://github.com/yuki777/review-team/pull/232
+
 ## [v4.9.8](https://github.com/yuki777/review-team/compare/v4.9.7...v4.9.8) - 2026-12-17
 
 - ウォッチの再レビューで登録時の制限時間を引き継ぐ by @yuki777 in https://github.com/yuki777/review-team/pull/229
