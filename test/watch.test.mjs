@@ -92,9 +92,9 @@ cp "${diff}" "$out/reviewed.diff"
     }
     return stdout;
   };
-  const register = async (head, extra = [], actOn = '1') => {
+  const register = async (head, extra = [], actOn = '1', timeoutSeconds) => {
     const out = await mkdtemp(join(dir, `first-${head}-`));
-    await writeFile(join(out, 'manifest.json'), JSON.stringify({ repository: { commit: head, pr: { url: prUrl } } }));
+    await writeFile(join(out, 'manifest.json'), JSON.stringify({ timeoutSeconds, repository: { commit: head, pr: { url: prUrl } } }));
     await writeFile(join(out, 'reviewed.diff'), await readFile(diff));
     return JSON.parse((await cli('record', '--output', out, '--act-on', actOn, ...extra)).stdout);
   };
@@ -186,6 +186,19 @@ test('再レビューは登録時のレビューと同じレビュアーで起�
     / --rereview 1\/5 --reviewer claude:claude-opus-5-5:high --reviewer codex:gpt-6-astra:max https:\/\/example\.test\/acme\/widget\/pull\/7\n$/);
 });
 
+test('再レビューは登録時の制限時間を使い、後のrecordで変更しない', async () => {
+  const t = await setup();
+  await t.setPr({ headRefOid: 'aaa' });
+  await writeFile(t.diff, 'diff-a');
+  await t.register('aaa', [], '1', 2400);
+  await t.register('aaa', [], '1', 1200);
+  assert.equal((await t.state()).timeoutSeconds, 2400);
+  await t.setPr({ headRefOid: 'bbb' });
+  await writeFile(t.diff, 'diff-b');
+  await t.tickAfterQuiet();
+  assert.match(await readFile(t.leadLog, 'utf8'), / --timeout 2400 /);
+});
+
 test('--with-considerで登録したウォッチは、記録し直しても再レビューに--with-considerを付ける', async () => {
   const t = await setup();
   await t.setPr({ headRefOid: 'aaa' });
@@ -206,6 +219,7 @@ test('レビュアーを記録していない以前のウォッチは、既定�
   await t.register('aaa');
   const { reviewers, ...legacy } = await t.state();
   await writeFile(t.stateFile, JSON.stringify(legacy));
+  await t.register('aaa', [], '1', 1200);
   await t.setPr({ headRefOid: 'bbb' });
   await writeFile(t.diff, 'diff-b');
   await t.tickAfterQuiet();
@@ -508,10 +522,11 @@ test('deferはレビュー済みのcommitなしで登録し、tickが最初の�
   const t = await setup();
   await writeFile(t.diff, 'diff-0\n');
   const out = await mkdtemp(join(t.dir, 'deferred-'));
-  await writeFile(join(out, 'manifest.json'), JSON.stringify({ repository: { commit: 'aaa', pr: { url: prUrl } } }));
+  await writeFile(join(out, 'manifest.json'), JSON.stringify({ timeoutSeconds: 1200, repository: { commit: 'aaa', pr: { url: prUrl } } }));
   const result = JSON.parse((await t.cli('defer', '--output', out, '--effort', 'high', '--max-rereviews', '0')).stdout);
   assert.equal(result.registered, true);
   assert.equal(result.deferred, true);
+  assert.equal((await t.state()).timeoutSeconds, 1200);
   assert.equal((await t.state()).lastReviewedCommit, null);
   await t.setPr({ headRefOid: 'ccc' });
   assert.match(await t.tickAfterQuiet(), / review$/m);
@@ -519,7 +534,7 @@ test('deferはレビュー済みのcommitなしで登録し、tickが最初の�
   assert.equal(s.lastReviewedCommit, 'ccc');
   // The first post does not use the re-review allowance, even when it is 0.
   assert.equal(s.rereviews, 0);
-  assert.match(await readFile(t.leadLog, 'utf8'), /^-p --model claude-opus-5-5 --effort high .* --rereview 0\/0 /);
+  assert.match(await readFile(t.leadLog, 'utf8'), /^-p --model claude-opus-5-5 --effort high .* --rereview 0\/0 --timeout 1200 /);
 });
 
 test('waitはtickかremoveが解除したときに理由を出して終わり、解除のあとに起動しても理由を出す', async () => {

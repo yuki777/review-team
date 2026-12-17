@@ -40,9 +40,10 @@ function alive(pid) {
   try { process.kill(pid, 0); return true; } catch { return false; }
 }
 
-async function assertCleanStop({ dir, pids, exited }, expectedStatus) {
+async function assertCleanStop({ dir, pids, exited }, expectedStatus, timeoutSeconds) {
   assert.equal(await exited, 1);
   const manifest = JSON.parse(await readFile(join(dir, 'out', 'manifest.json'), 'utf8'));
+  assert.equal(manifest.timeoutSeconds, timeoutSeconds);
   assert.equal(manifest.complete, false);
   assert.deepEqual(manifest.reviewers.map(r => [r.id, r.status]),
     [['claude', expectedStatus], ['codex', expectedStatus], ['agy', expectedStatus], ['grok', expectedStatus]]);
@@ -55,12 +56,12 @@ test('端末終了（SIGHUP）で子CLIを残さず中断を記録する', async
   const run = await startWithHangingClis();
   await readPids(run.pids, 4);
   run.child.kill('SIGHUP');
-  await assertCleanStop(run, 'error');
+  await assertCleanStop(run, 'error', 1200);
 });
 
 test('制限時間を超えた子CLIを停止してtimeoutと記録する', async () => {
   const run = await startWithHangingClis([...allClis, '--timeout', '1']);
-  await assertCleanStop(run, 'timeout');
+  await assertCleanStop(run, 'timeout', 1);
 });
 
 test('レビュアーを指定しなければ、ClaudeとCodexの2人でレビューする', async () => {

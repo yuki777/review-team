@@ -38,6 +38,7 @@ node watch-pr.mjs uninstall  launchd の登録を外す
 解除する条件: PRがマージ・クローズされた、登録から ttl を過ぎた、再レビューが上限に達した（上限の回を投稿した次の tick で解除する）。状態ファイルを消すので list に出なくなる。理由は tick.log に remove (merged) のように残る
 停止する条件: 失敗が${maxFailures}回続いた。list に停止(failed)として残る。remove で消すか、--watch で登録し直す
 見送る条件: headがレビュー済み、差分がレビュー済みと同じ、draft、新しいheadを見つけてから静穏時間（5分）が過ぎるまで（push が続いていないかを見る）、同じPRのレビュー（rt か再レビュー）が実行中
+制限時間: 再レビューは record または defer で登録した最初のレビューの --timeout（秒）を引き継ぐ。記録が無ければ runner の既定値を使う
 アカウント: record と defer は、登録するときの環境変数 CLAUDE_CONFIG_DIR（Claude Code の設定ディレクトリ。ログインするアカウントもディレクトリごとに分かれる）をPRごとに記録し、再レビューを同じ値で起動する
       無ければ tick の環境のまま起動する。登録済みのPRでは変わらない。定期実行（launchd・cron）の登録は全PRで共通なので、そこには入れない
 通知: Act On が0件のレビューを投稿したPRが Approve できる状態になったら、tick が terminal-notifier で通知する
@@ -227,6 +228,7 @@ async function load(values) {
   // Re-reviews use the reviewers of the first review, so a reviewer the user left out stays out.
   const reviewers = (manifest.reviewers ?? []).map(r => `${r.cli}:${r.requestedModel}:${r.requestedEffort}`);
   const state = previous ?? {
+    timeoutSeconds: manifest.timeoutSeconds,
     pr: url, effort: values.effort ?? 'xhigh', reviewers, withConsider: values['with-consider'] ?? false,
     // Claude Code keeps a login for each config directory, so re-reviews run on the account of the first review.
     claudeConfigDir: process.env.CLAUDE_CONFIG_DIR || null,
@@ -506,7 +508,8 @@ async function run(file) {
     // Watches registered before reviewers were recorded have none, so the re-review uses the default reviewers.
     const reviewerArgs = (state.reviewers ?? []).map(spec => `--reviewer ${spec} `).join('');
     const withConsider = state.withConsider ? '--with-consider ' : '';
-    const prompt = `/review-team --comment ${withConsider}--rereview ${n}/${state.maxRereviews} ${reviewerArgs}${state.pr}`;
+    const timeout = Number.isFinite(state.timeoutSeconds) ? `--timeout ${state.timeoutSeconds} ` : '';
+    const prompt = `/review-team --comment ${withConsider}--rereview ${n}/${state.maxRereviews} ${timeout}${reviewerArgs}${state.pr}`;
     const lead = process.env.REVIEW_TEAM_LEAD_CLI || 'claude';
     await rm(posting, { force: true });
     let movedTo = null;

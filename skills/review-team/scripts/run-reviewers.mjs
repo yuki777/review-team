@@ -434,6 +434,7 @@ async function main() {
       })));
     const complete = reviewers.every(result => result.status === 'ok');
     const manifest = { schemaVersion: 3, reviewTeamVersion: version, repository: input.repository,
+      timeoutSeconds: input.timeoutMs / 1000,
       ...(labels && { claudeLabels: await labels }),
       promptSha256: createHash('sha256').update(input.prompt).digest('hex'),
       startedAt, finishedAt: new Date().toISOString(), complete, reviewers };
