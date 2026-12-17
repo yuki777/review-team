@@ -199,7 +199,7 @@ node "$SKILL_DIR/scripts/watch-pr.mjs" wait <出力の pr>
 定期実行（tick）は LLM を使わずに PR を見回り、新しい push があった PR についてだけ、次の形でこのスキルを起動する。
 
 ```sh
-claude -p --model claude-opus-5-5 --effort <登録時の値> --permission-mode auto "/review-team --comment [--with-consider] --rereview <n>/<上限> --reviewer <cli>:<model>:<effort> ... <PR-URL>"
+claude -p --model claude-opus-5-5 --effort <登録時の値> --permission-mode auto "/review-team --comment [--with-consider] --rereview <n>/<上限> [--timeout <秒>] --reviewer <cli>:<model>:<effort> ... <PR-URL>"
 ```
 
 `--reviewer` は、登録したときのレビューで使ったレビュアー全員の分が付く（manifest の `reviewers` から `record` が記録する）。利用者が最初に外したレビュアーは、再レビューでも外れたままになる。
@@ -207,6 +207,7 @@ claude -p --model claude-opus-5-5 --effort <登録時の値> --permission-mode a
 `--rereview <n>/<上限>` で起動された場合:
 
 - `--comment` と同じく、プレビューへの同意を得たものとして投稿する。止める条件（github-post.md の1b・4節）はそのまま守る。
+- 定期実行が `--timeout <秒>` を付けて起動していれば、同じ秒数を `--timeout` で runner に渡す。
 - 定期実行が `--with-consider` を付けて起動していれば、その回も Consider を投稿する。
 - 利用者がその場にいないので、利用者に選んでもらう場面（自分のものと断定できない下書きの削除、承認からのやり直しなど）では書き込みをせずに止め、理由を出力して終える。
 - head が進んでいたら、github-post.md の7節の自動再レビューはせず、投稿せずに終える。`watch-pr.mjs` が head の前進を見て、失敗にも再レビューの回数にも数えずに次の tick へ回す。`watch-pr.mjs` はリードの実行中も1分ごとに head を確かめ、進んでいればリードを止める。止められたくない投稿の途中は、github-post.md の4節の印で守る。
