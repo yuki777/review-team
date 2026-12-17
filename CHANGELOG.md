@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.9.7](https://github.com/yuki777/review-team/compare/v4.9.6...v4.9.7) - 2026-12-17
+
+- Grok 4.7 をレビュアーとして再び選べるようにする by @yuki777 in https://github.com/yuki777/review-team/pull/226
+
 ## [v4.9.6](https://github.com/yuki777/review-team/compare/v4.9.5...v4.9.6) - 2026-12-16
 
 - rt --loop の使用予定でも Claude Team の主担当とレビュアーを区別する by @yuki777 in https://github.com/yuki777/review-team/pull/224
