@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.9.8](https://github.com/yuki777/review-team/compare/v4.9.7...v4.9.8) - 2026-12-17
+
+- ウォッチの再レビューで登録時の制限時間を引き継ぐ by @yuki777 in https://github.com/yuki777/review-team/pull/229
+
 ## [v4.9.7](https://github.com/yuki777/review-team/compare/v4.9.6...v4.9.7) - 2026-12-17
 
 - Grok 4.7 をレビュアーとして再び選べるようにする by @yuki777 in https://github.com/yuki777/review-team/pull/226
