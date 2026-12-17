@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
@@ -57,7 +58,8 @@ async function loadInput() {
   if (!values.output || !(values.packet || values.pr)) throw new Error('--outputと、--packetまたは--prが必要です。');
   const timeoutMs = Number(values.timeout) * 1000;
   if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 3600000) throw new Error('--timeoutは0より大きく3600以下の秒数にしてください。');
-  const reviewers = await loadReviewers(values.reviewer);
+  const config = values.pr || values.repo ? await loadConfig() : undefined;
+  const reviewers = await loadReviewers(values.reviewer, config);
   const packet = values.packet ? JSON.parse(await readFile(resolve(values.packet), 'utf8')) : {};
   if (values.pr && (values.repo || values.ref !== 'HEAD')) throw new Error('--prは--repo・--refと同時に指定できません。');
   let repo = null;
@@ -104,7 +106,7 @@ A read-only snapshot of the repository at commit ${repo.commit} is at \`${snapsh
   };
   const repository = repo && { path: repo.path, ref: repo.ref, commit: repo.commit,
     ...(repo.pr && { pr: { url: repo.pr.url, number: repo.pr.number, base: repo.pr.base } }) };
-  return { reviewers, timeoutMs, buildPrompt, repo, repository, output: resolve(values.output),
+  return { reviewers, afterClone: config?.hooks?.afterClone, timeoutMs, buildPrompt, repo, repository, output: resolve(values.output),
     reviewedDiff: repo?.pr ? packet.diff : null };
 }
 
@@ -188,7 +190,7 @@ async function resolvePullRequest(spec) {
 const modelPattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 
 // --reviewer replaces the whole list. Without it, the user's config file is read, then the list shipped with the skill.
-async function loadReviewers(specs) {
+async function loadReviewers(specs, config) {
   if (specs?.length) {
     return checkReviewers(specs.map(spec => {
       const [cli, model, effort, ...rest] = spec.split(':');
@@ -196,7 +198,7 @@ async function loadReviewers(specs) {
       return { cli, model, effort };
     }));
   }
-  const configured = (await loadConfig()).reviewers;
+  const configured = (config ?? await loadConfig()).reviewers;
   if (!configured) return checkReviewers(JSON.parse(await readFile(join(skillDir, 'config', 'default.json'), 'utf8')).reviewers);
   try {
     return checkReviewers(configured);
@@ -366,7 +368,26 @@ async function removeStaleSnapshots(runs) {
   }
 }
 
-async function createSnapshot(repo) {
+async function runAfterClone(path, cwd) {
+  progress('afterClone を実行しています');
+  const started = performance.now();
+  let result;
+  try {
+    const child = spawn(path, [], { cwd, shell: false, stdio: 'ignore' });
+    const [exitCode, signal] = await once(child, 'close');
+    result = { status: exitCode === 0 ? 'ok' : 'error', exitCode, signal };
+  } catch (error) {
+    result = { status: 'error', error: error.code ?? 'UNKNOWN' };
+  }
+  result.durationMs = Math.round(performance.now() - started);
+  if (result.status === 'error') {
+    const reason = result.error ?? result.signal ?? `終了コード ${result.exitCode}`;
+    progress(`警告: afterClone に失敗しました（${reason}）。レビューを続けます`);
+  }
+  return result;
+}
+
+async function createSnapshot(repo, afterClone) {
   const runs = join(stateRoot(), 'runs');
   await mkdir(runs, { recursive: true, mode: 0o700 });
   await removeStaleSnapshots(runs);
@@ -378,12 +399,13 @@ async function createSnapshot(repo) {
     // so the chmod below and the cleanup never touch files of the user's repository.
     await execFileAsync('git', ['clone', '--quiet', '--shared', '--no-checkout', '--', repo.path, src]);
     await execFileAsync('git', ['-C', src, '-c', 'advice.detachedHead=false', 'checkout', '--quiet', '--detach', repo.commit]);
+    const hooks = afterClone && { afterClone: await runAfterClone(afterClone, src) };
     await execFileAsync('chmod', ['-R', 'a-w', src]);
+    return { runDir, src, hooks };
   } catch (error) {
     await removeSnapshot(runDir);
     throw new Error(`対象リポジトリのクローンに失敗しました: ${error.message}`);
   }
-  return { runDir, src };
 }
 
 async function removeSnapshot(runDir) {
@@ -406,7 +428,7 @@ async function main() {
     await mkdir(input.output, { mode: 0o700 });
     if (input.repo) {
       progress('レビュアーに読ませるクローンを作っています');
-      snapshot = await createSnapshot(input.repo);
+      snapshot = await createSnapshot(input.repo, input.afterClone);
     }
   } catch (error) {
     console.error(error.code === 'EEXIST' ? `出力先が既に存在します: ${input.output}` : error.message);
@@ -434,6 +456,7 @@ async function main() {
       })));
     const complete = reviewers.every(result => result.status === 'ok');
     const manifest = { schemaVersion: 3, reviewTeamVersion: version, repository: input.repository,
+      hooks: snapshot?.hooks,
       timeoutSeconds: input.timeoutMs / 1000,
       ...(labels && { claudeLabels: await labels }),
       promptSha256: createHash('sha256').update(input.prompt).digest('hex'),

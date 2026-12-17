@@ -114,7 +114,7 @@ test('--reviewerは設定ファイルのreviewersを丸ごと置き換え、設�
   }
 });
 
-test('設定ファイルのレビュアーでレビューを実行する', async () => {
+test('packet だけなら設定ファイルのレビュアーで実行し、afterClone は呼ばない', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'review-team-test-'));
   const cli = join(dir, 'fake-claude');
   await writeFile(cli, `#!/bin/sh
@@ -124,10 +124,18 @@ echo "{\\"type\\":\\"result\\",\\"subtype\\":\\"success\\",\\"is_error\\":false,
 `);
   await chmod(cli, 0o755);
   await mkdir(join(dir, 'review-team'));
-  await writeFile(join(dir, 'review-team', 'config.json'), JSON.stringify({ reviewers: [{ cli: 'claude', model: 'model-a', effort: 'max' }] }));
+  const hook = join(dir, 'hook');
+  await writeFile(hook, `#!/bin/sh
+touch "${dir}/called"
+`, { mode: 0o700 });
+  await writeFile(join(dir, 'review-team', 'config.json'), JSON.stringify({
+    reviewers: [{ cli: 'claude', model: 'model-a', effort: 'max' }], hooks: { afterClone: hook },
+  }));
   const { dir: out, code } = await run([], { REVIEW_TEAM_CLAUDE_CLI: cli, XDG_CONFIG_HOME: dir });
   assert.equal(code, 0);
   assert.equal(await readFile(join(out, 'out', 'reviewer-claude.md'), 'utf8'), 'model-a/max');
+  assert.ok(!(await readdir(dir)).includes('called'));
+  assert.equal('hooks' in JSON.parse(await readFile(join(out, 'out', 'manifest.json'), 'utf8')), false);
   await rm(dir, { recursive: true, force: true });
   await rm(out, { recursive: true, force: true });
 });
@@ -153,6 +161,9 @@ for (const [config, message] of [
   [{ reviewers: [{ cli: 'gemini', model: 'm' }] }, '未対応のCLIです: gemini'],
   [{ reviewers: [{ cli: 'claude', model: 'm', efort: 'max' }] }, '知らないキーです: reviewers[].efort'],
   [{ reviewers: [{ cli: 'codex', model: 'gpt;rm' }] }, 'モデルIDが不正です'],
+  [{ hooks: null }, 'hooks は'],
+  [{ hooks: { afterClon: '/bin/true' } }, 'hooks.afterClon'],
+  ...[false, [], '', './hook', '~/hook', '/bad\0path'].map(afterClone => [{ hooks: { afterClone } }, 'hooks.afterClone は']),
   [{ loop: [] }, 'loop はオブジェクトにしてください'],
   [{ loop: { interval: 10, team: 'opus' } }, '知らないキーです: loop.team'],
   [{ loop: { org: 'acme', repos: ['acme/widget'] } }, 'どちらか一方だけ'],
@@ -186,4 +197,16 @@ test('--helpは使い方を表示して正常終了する', async () => {
   child.stdout.on('data', chunk => { stdout += chunk; });
   assert.equal(await new Promise(resolve => child.on('exit', resolve)), 0);
   assert.match(stdout, /--reviewer <cli>:<model>\[:<effort>\]/);
+});
+
+test('相対パスの XDG_CONFIG_HOME で起動元のリポジトリの設定を読み込まない', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'review-team-test-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const repo = join(dir, 'repo');
+  await mkdir(join(repo, '.config', 'review-team'), { recursive: true });
+  await writeFile(join(repo, '.config', 'review-team', 'config.json'), JSON.stringify({ hooks: { afterClone: './untrusted' } }));
+  const child = spawn(process.execPath, [runner, '--list-reviewers'], {
+    cwd: repo, stdio: 'ignore', env: { ...process.env, HOME: dir, XDG_CONFIG_HOME: '.config' },
+  });
+  assert.equal(await new Promise(resolve => child.on('close', resolve)), 0);
 });
