@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { chmod, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { execFileSync, spawn } from 'node:child_process';
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -71,3 +71,37 @@ test('レビュアーを指定しなければ、ClaudeとCodexの2人でレビ�
   assert.deepEqual(manifest.reviewers.map(r => r.id), ['claude', 'codex']);
   await rm(run.dir, { recursive: true, force: true });
 });
+
+for (const signal of ['SIGHUP', 'SIGTERM', 'SIGINT']) {
+  test(`afterClone 中の ${signal} でフックと子プロセスを停止し、クローンを削除する`, async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'review-team-test-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const repo = join(dir, 'repo');
+    execFileSync('git', ['init', '-q', repo]);
+    execFileSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '--allow-empty', '-qm', 'test']);
+    const hook = join(dir, 'hook');
+    const pids = join(dir, 'pids');
+    await writeFile(hook, `#!/bin/sh
+sleep 60 &
+printf '%s\\n' $$ $! > "${pids}"
+wait
+`, { mode: 0o700 });
+    await mkdir(join(dir, 'review-team'));
+    await writeFile(join(dir, 'review-team', 'config.json'), JSON.stringify({ hooks: { afterClone: hook } }));
+    await writeFile(join(dir, 'packet.json'), JSON.stringify({ intent: '意図', diff: '差分' }));
+    const child = spawn(process.execPath, [runner, '--packet', join(dir, 'packet.json'),
+      '--output', join(dir, 'out'), '--repo', repo, '--reviewer', 'claude:m'], {
+      stdio: 'ignore', env: { ...process.env, XDG_CONFIG_HOME: dir, XDG_STATE_HOME: dir, REVIEW_TEAM_CLAUDE_CLI: '/nonexistent' },
+    });
+    const exited = new Promise(resolve => child.on('exit', resolve));
+    const running = await readPids(pids, 2);
+    t.after(() => {
+      for (const pid of running) if (alive(pid)) process.kill(pid, 'SIGKILL');
+    });
+    child.kill(signal);
+    assert.equal(await exited, 1);
+    assert.deepEqual(running.filter(alive), []);
+    assert.deepEqual(await readdir(join(dir, 'review-team', 'runs')), []);
+    assert.deepEqual(await readdir(join(dir, 'out')), []);
+  });
+}

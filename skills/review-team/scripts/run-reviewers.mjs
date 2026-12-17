@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { execFile, spawn } from 'node:child_process';
-import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
@@ -229,7 +228,7 @@ function execute(invocation, timeoutMs, abortSignal) {
       else env[key] = value;
     }
     const child = spawn(invocation.command, invocation.args, {
-      cwd: invocation.cwd, env, shell: false, detached: true, stdio: ['pipe', 'pipe', 'pipe'],
+      cwd: invocation.cwd, env, shell: false, detached: true, stdio: invocation.ignoreStdio ? 'ignore' : 'pipe',
     });
     const chunks = { stdout: [], stderr: [] };
     let bytes = 0;
@@ -248,18 +247,18 @@ function execute(invocation, timeoutMs, abortSignal) {
       killTimer = setTimeout(() => killGroup('SIGKILL'), 1000);
     };
     const onAbort = () => stop({ kind: 'error', message: 'レビューを中断しました。' });
-    const timer = setTimeout(() => stop({ kind: 'timeout', message: `${timeoutMs / 1000}秒以内に完了しませんでした。` }), timeoutMs);
+    const timer = timeoutMs && setTimeout(() => stop({ kind: 'timeout', message: `${timeoutMs / 1000}秒以内に完了しませんでした。` }), timeoutMs);
     abortSignal.addEventListener('abort', onAbort, { once: true });
     if (abortSignal.aborted) onAbort();
     for (const stream of ['stdout', 'stderr']) {
-      child[stream].on('data', chunk => {
+      child[stream]?.on('data', chunk => {
         bytes += chunk.length;
         if (bytes <= 16 * 1024 * 1024) chunks[stream].push(chunk);
         else stop({ kind: 'error', message: 'CLI出力が16MiBを超えたため中止しました。ログは途中までです。' });
       });
     }
-    child.on('error', error => { failure ??= { kind: 'error', message: error.message }; });
-    child.stdin.on('error', error => {
+    child.on('error', error => { failure ??= { kind: 'error', message: error.message, code: error.code }; });
+    child.stdin?.on('error', error => {
       if (error.code !== 'EPIPE' && error.code !== 'ERR_STREAM_DESTROYED') stop({ kind: 'error', message: error.message });
     });
     child.on('close', (exitCode, signal) => {
@@ -270,7 +269,7 @@ function execute(invocation, timeoutMs, abortSignal) {
       resolveResult({ stdout: Buffer.concat(chunks.stdout).toString('utf8'),
         stderr: Buffer.concat(chunks.stderr).toString('utf8'), exitCode, signal, failure });
     });
-    child.stdin.end(invocation.stdin ?? '');
+    child.stdin?.end(invocation.stdin ?? '');
   });
 }
 
@@ -368,17 +367,18 @@ async function removeStaleSnapshots(runs) {
   }
 }
 
-async function runAfterClone(path, cwd) {
+async function runAfterClone(path, cwd, abortSignal) {
   progress('afterClone を実行しています');
   const started = performance.now();
   let result;
   try {
-    const child = spawn(path, [], { cwd, shell: false, stdio: 'ignore' });
-    const [exitCode, signal] = await once(child, 'close');
-    result = { status: exitCode === 0 ? 'ok' : 'error', exitCode, signal };
+    const { exitCode, signal, failure } = await execute({ command: path, args: [], cwd, ignoreStdio: true }, null, abortSignal);
+    result = failure ? { status: 'error', error: failure.code ?? 'UNKNOWN' }
+      : { status: exitCode === 0 ? 'ok' : 'error', exitCode, signal };
   } catch (error) {
     result = { status: 'error', error: error.code ?? 'UNKNOWN' };
   }
+  abortSignal.throwIfAborted();
   result.durationMs = Math.round(performance.now() - started);
   if (result.status === 'error') {
     const reason = result.error ?? result.signal ?? `終了コード ${result.exitCode}`;
@@ -387,7 +387,7 @@ async function runAfterClone(path, cwd) {
   return result;
 }
 
-async function createSnapshot(repo, afterClone) {
+async function createSnapshot(repo, afterClone, abortSignal) {
   const runs = join(stateRoot(), 'runs');
   await mkdir(runs, { recursive: true, mode: 0o700 });
   await removeStaleSnapshots(runs);
@@ -397,9 +397,10 @@ async function createSnapshot(repo, afterClone) {
   try {
     // --shared reads the user's objects through alternates instead of hardlinking them,
     // so the chmod below and the cleanup never touch files of the user's repository.
-    await execFileAsync('git', ['clone', '--quiet', '--shared', '--no-checkout', '--', repo.path, src]);
-    await execFileAsync('git', ['-C', src, '-c', 'advice.detachedHead=false', 'checkout', '--quiet', '--detach', repo.commit]);
-    const hooks = afterClone && { afterClone: await runAfterClone(afterClone, src) };
+    await execFileAsync('git', ['clone', '--quiet', '--shared', '--no-checkout', '--', repo.path, src], { signal: abortSignal });
+    await execFileAsync('git', ['-C', src, '-c', 'advice.detachedHead=false', 'checkout', '--quiet', '--detach', repo.commit], { signal: abortSignal });
+    abortSignal.throwIfAborted();
+    const hooks = afterClone && { afterClone: await runAfterClone(afterClone, src, abortSignal) };
     await execFileAsync('chmod', ['-R', 'a-w', src]);
     return { runDir, src, hooks };
   } catch (error) {
@@ -415,7 +416,6 @@ async function removeSnapshot(runDir) {
 
 async function main() {
   let input;
-  let snapshot = null;
   try {
     input = await loadInput();
     if (!input) { console.log(help); return; }
@@ -426,27 +426,37 @@ async function main() {
     }
     await mkdir(dirname(input.output), { recursive: true, mode: 0o700 });
     await mkdir(input.output, { mode: 0o700 });
-    if (input.repo) {
-      progress('レビュアーに読ませるクローンを作っています');
-      snapshot = await createSnapshot(input.repo, input.afterClone);
-    }
   } catch (error) {
     console.error(error.code === 'EEXIST' ? `出力先が既に存在します: ${input.output}` : error.message);
     process.exitCode = 2;
     return;
   }
-  input.snapshot = snapshot?.src ?? null;
-  input.prompt = input.buildPrompt(input.snapshot);
-  await writeFile(join(input.output, 'prompt.md'), input.prompt, { mode: 0o600, flag: 'wx' });
-  if (input.reviewedDiff !== null) await writeFile(join(input.output, 'reviewed.diff'), input.reviewedDiff, { mode: 0o600, flag: 'wx' });
-  const workRoot = await mkdtemp(join(tmpdir(), 'review-team-'));
   const controller = new AbortController();
   const interrupt = () => controller.abort();
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
   for (const signal of signals) process.on(signal, interrupt);
-  const startedAt = new Date().toISOString();
-  const version = await reviewTeamVersion();
+  let snapshot;
+  let workRoot;
   try {
+    if (input.repo) {
+      progress('レビュアーに読ませるクローンを作っています');
+      try {
+        snapshot = await createSnapshot(input.repo, input.afterClone, controller.signal);
+      } catch (error) {
+        console.error(controller.signal.aborted ? 'レビューを中断しました。' : error.message);
+        process.exitCode = controller.signal.aborted ? 1 : 2;
+        return;
+      }
+    }
+    controller.signal.throwIfAborted();
+    input.snapshot = snapshot?.src ?? null;
+    input.prompt = input.buildPrompt(input.snapshot);
+    await writeFile(join(input.output, 'prompt.md'), input.prompt, { mode: 0o600, flag: 'wx' });
+    if (input.reviewedDiff !== null) await writeFile(join(input.output, 'reviewed.diff'), input.reviewedDiff, { mode: 0o600, flag: 'wx' });
+    workRoot = await mkdtemp(join(tmpdir(), 'review-team-'));
+    const startedAt = new Date().toISOString();
+    const version = await reviewTeamVersion();
+    controller.signal.throwIfAborted();
     progress(`レビュアーを起動しました: ${input.reviewers.map(({ id }) => id).join(', ')}（出力先 ${input.output}）`);
     const labels = input.repository?.pr && claudeLabels(input.reviewers, workRoot, controller.signal);
     const reviewers = await Promise.all(input.reviewers.map(reviewer =>
@@ -468,7 +478,7 @@ async function main() {
   } finally {
     controller.abort();
     for (const signal of signals) process.removeListener(signal, interrupt);
-    await rm(workRoot, { recursive: true, force: true });
+    if (workRoot) await rm(workRoot, { recursive: true, force: true });
     if (snapshot) await removeSnapshot(snapshot.runDir);
   }
 }
