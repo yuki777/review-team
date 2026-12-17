@@ -327,13 +327,13 @@ async function review({ id, cli, model, effort }, input, workRoot, abortSignal) 
     await mkdir(workDir, { mode: 0o700 });
     const invocation = await adapter.prepare({ model: result.requestedModel,
       effort: result.requestedEffort, workDir, repo: input.snapshot,
-      promptPath: join(input.output, 'prompt.md'), prompt: input.prompt });
+      prompt: input.prompt });
     if (abortSignal.aborted) throw new Error('レビューを中断しました。');
     const processResult = await execute({ ...invocation, command: result.cliPath }, input.timeoutMs, abortSignal);
     ({ stdout, stderr } = processResult);
     result.exitCode = processResult.exitCode;
     result.signal = processResult.signal;
-    const parsed = adapter.parse(processResult);
+    const parsed = adapter.parse(processResult, input.snapshot);
     text = parsed.text;
     result.actualModels = parsed.actualModels;
     result.modelEvidence = parsed.actualModels.length ? 'cli_metadata' : 'unknown';

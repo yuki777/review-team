@@ -8,7 +8,7 @@ pstack の [interrogate](https://github.com/cursor/plugins/tree/main/pstack/skil
 
 - Node.js 22 以降、macOS または Linux
 - 使うレビュアーの CLI と、それぞれのログイン。既定は `claude`・`codex`（GPT 6.3 Astra には Codex CLI 0.177.0 以降、GPT 6.2 Sol には 0.166.0 以降が必要）
-- Grok 4.7 を加える場合は `grok`（2.0.21 で確認）にログインし、`grok models` に `grok-4.7` があることを確認してください。レビュー資料や参照したコードは Grok のサービスに送られます。読み取り制限には CLI のツール設定と権限ルールを使います。OS による隔離はありません。
+- Grok 4.7 を加える場合は `grok`（2.0.21 で確認）にログインし、`grok models` に `grok-4.7` があることを確認してください。レビュー資料や参照したコードは Grok のサービスに送られます。Grok の `minimal` サンドボックスに、参照用クローンがあれば読み取り権限を追加します。Grok 自身の設定なども読み取れます。レビュー資料が `~/.grok/sessions` に残ることがあります。
 - Gemini 4 Neon を加える場合は `agy`（Antigravity CLI。1.5.12 で確かめた）と、Neon を使える契約。`agy models` に `gemini-4-neon-*` が出なければ、agy を更新してください。agy には OS のサンドボックスが無く、書き込みとコマンド実行はスキルが渡すエージェント定義で止めています。agy はクローンをファイル単位で読めますが、一覧と検索はできません。agy 1.5.31 は `.git` の中を読むときにも承認を求め、headless では自動で拒否されてレビューが空で終わるので、スキルはそのクローンだけを読める許可を、その実行限りの設定（`--settings`）で渡します。ふだんの settings.json は変えません。レビュー対象のコードは Google にも送られます
 
 ## インストール
