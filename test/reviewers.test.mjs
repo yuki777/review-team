@@ -79,7 +79,6 @@ echo "{\\"type\\":\\"result\\",\\"subtype\\":\\"success\\",\\"is_error\\":false,
 
 for (const [spec, message] of [
   ['gemini:gemini-3', '未対応のCLIです'],
-  ['grok:grok-4.7', '未対応のCLIです'],
   ['claude', 'モデルIDが不正です'],
   ['claude:a:high:extra', '<cli>:<model>[:<effort>]'],
   ['codex:gpt;rm', 'モデルIDが不正です'],
@@ -102,8 +101,8 @@ test('既定のレビュアーは、設定ファイルのreviewersがあれば�
   assert.deepEqual(await list(config).then(({ code, stdout }) => [code, stdout]), [0, 'claude:model-a:max\ncodex:model-b:high\n']);
 });
 
-test('cliにはclaude・codex・agyを書ける', async () => {
-  const specs = ['claude:claude-fable-5-2:xhigh', 'codex:gpt-6.3-astra:xhigh', 'agy:gemini-4-neon:xhigh'];
+test('cliにはclaude・codex・grok・agyを書ける', async () => {
+  const specs = ['claude:claude-fable-5-2:xhigh', 'codex:gpt-6.3-astra:xhigh', 'agy:gemini-4-neon:xhigh', 'grok:grok-4.7:xhigh'];
   const { code, stdout } = await list(undefined, specs.flatMap(spec => ['--reviewer', spec]));
   assert.deepEqual([code, stdout], [0, specs.map(spec => `${spec}\n`).join('')]);
 });
