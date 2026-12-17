@@ -48,6 +48,9 @@ if [ "$*" = "auth status --json" ]; then
   exit $?
 fi
 while [ $# -gt 0 ]; do [ "$1" = --add-dir ] && clone="$2"; shift; done
+if [ -f "$clone/prepared" ]; then
+  [ ! -w "$clone/prepared" ] && cat "$clone/prepared" >> "${dir}/seen"
+fi
 cat "$clone/lib.js" > "${report}"
 echo '{"type":"result","subtype":"success","is_error":false,"result":"指摘なし","modelUsage":{}}'
 `);
@@ -56,7 +59,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"指摘な�
   const state = join(dir, 'state');
   const runWithLog = async (output, extraArgs = [], lead = cli) => {
     const child = spawn(process.execPath, [runner, '--pr', '7', '--output', join(dir, output), '--reviewer', 'claude:m', ...extraArgs], {
-      stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: dir, XDG_STATE_HOME: state,
+      stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: dir, XDG_CONFIG_HOME: join(dir, 'config'), XDG_STATE_HOME: state,
         REVIEW_TEAM_CLAUDE_CLI: cli, REVIEW_TEAM_LEAD_CLI: lead },
     });
     let stderr = '';
@@ -113,6 +116,7 @@ test('--prはリポジトリをキャッシュにクローンし、PRのheadを�
   assert.equal(await run('out2'), 0);
   assert.equal(await readFile(report, 'utf8'), 'pr-head\n');
   const manifest = JSON.parse(await readFile(join(dir, 'out2', 'manifest.json'), 'utf8'));
+  assert.equal('hooks' in manifest, false);
   assert.deepEqual(manifest.repository, { path: cache, ref: 'pull/7/head', commit: head,
     pr: { url: 'https://example.test/acme/widget/pull/7', number: 7, base: 'main' } });
   const prompt = await readFile(join(dir, 'out2', 'prompt.md'), 'utf8');
@@ -191,4 +195,52 @@ test('--prは差分の取得までにPRのheadが変わったら、レビュア�
   assert.equal(await run('out1'), 2);
   assert.deepEqual((await readdir(dir)).filter(name => name === 'out1' || name === 'report'), []);
   await rm(dir, { recursive: true, force: true });
+});
+
+test('--pr は head のクローンで afterClone を一度だけ実行し、全員に読み取り専用で渡す', async t => {
+  const { dir, cache, runWithLog } = await setup();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const hook = join(dir, 'prepare ; $HOME');
+  const config = join(dir, 'config', 'review-team');
+  await mkdir(config, { recursive: true });
+  await writeFile(join(config, 'config.json'), JSON.stringify({ hooks: { afterClone: hook } }));
+  await writeFile(hook, `#!/bin/sh
+pwd >> "${dir}/invocations"
+cat lib.js > prepared
+`, { mode: 0o700 });
+  const { code, stderr } = await runWithLog('out', ['--reviewer', 'claude:n']);
+  assert.equal(code, 0, stderr);
+  assert.match(await readFile(join(dir, 'invocations'), 'utf8'), /\/runs\/run-[^/]+\/src\n$/);
+  assert.equal((await readFile(join(dir, 'invocations'), 'utf8')).trim().split('\n').length, 1);
+  assert.equal(await readFile(join(dir, 'seen'), 'utf8'), 'pr-head\npr-head\n');
+  await assert.rejects(readFile(join(cache, 'prepared')), { code: 'ENOENT' });
+  const { hooks } = JSON.parse(await readFile(join(dir, 'out', 'manifest.json'), 'utf8'));
+  assert.equal(hooks.afterClone.status, 'ok');
+  assert.equal(hooks.afterClone.exitCode, 0);
+  assert.ok(hooks.afterClone.durationMs >= 0);
+});
+
+test('afterClone の起動失敗・異常終了を警告してレビューを続ける', async t => {
+  const { dir, runWithLog } = await setup();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const config = join(dir, 'config', 'review-team');
+  await mkdir(config, { recursive: true });
+  const hook = join(dir, 'prepare');
+  await writeFile(join(config, 'config.json'), JSON.stringify({ hooks: { afterClone: hook } }));
+  for (const [name, script, expected] of [
+    ['missing', null, { error: 'ENOENT' }],
+    ['failed', 'echo partial > prepared; exit 7', { exitCode: 7 }],
+    ['signal', 'kill -TERM $$', { signal: 'SIGTERM' }],
+  ]) {
+    if (script) await writeFile(hook, `#!/bin/sh\n${script}\n`, { mode: 0o700 });
+    const { code, stderr } = await runWithLog(name);
+    assert.equal(code, 0, stderr);
+    assert.match(stderr, /警告.*afterClone/);
+    const { complete, hooks } = JSON.parse(await readFile(join(dir, name, 'manifest.json'), 'utf8'));
+    assert.equal(complete, true);
+    assert.equal(hooks.afterClone.status, 'error');
+    for (const [key, value] of Object.entries(expected)) assert.equal(hooks.afterClone[key], value);
+    assert.ok(hooks.afterClone.durationMs >= 0);
+  }
+  assert.equal(await readFile(join(dir, 'seen'), 'utf8'), 'partial\n');
 });

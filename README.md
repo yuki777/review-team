@@ -175,6 +175,7 @@ mkdir -p ~/.claude-work/skills && ln -s ~/.agents/skills/review-team ~/.claude-w
 | `loop.org` | `rt --loop` で探す組織。`loop.repos` と一緒には書けない |
 | `loop.repos` | `rt --loop` で探すリポジトリ（`owner/name` の配列） |
 | `loop.interval` | `rt --loop` で scan と scan の間に待つ分（1以上の整数） |
+| `hooks.afterClone` | レビュー用クローンの準備に使う実行ファイルの絶対パス（任意） |
 | `excludeAuthors` | `rt --loop`（scan）で対象にしない PR の作成者（GitHub のログイン名の配列）。bot は `名前[bot]` か `app/名前` と書く。Renovate（renovate[bot]）は書かなくても対象にしない |
 
 - **優先順位**: コマンドの指定、設定ファイル、スキルの既定値の順。`--reviewer`（`rt` では `--team`）を付けると `reviewers` は使わず、`rt --loop` に `--org` か `--repo` を付けると `loop.org` と `loop.repos` はどちらも使わない。`loop` に対象を書いておけば、`rt --loop` だけで起動できる。`excludeAuthors` はコマンドでは指定できず、設定ファイルにだけ書ける。
@@ -182,6 +183,38 @@ mkdir -p ~/.claude-work/skills && ln -s ~/.agents/skills/review-team ~/.claude-w
 - **誤りがあるとき**: JSON として読めない、上の表に無いキーがある、値の形が違うときは、レビューを始めずにエラーで終わる（`rt` は claude を起動せずに終了ステータス 1。`--team` や `--org` で使わない項目の誤りでも止まる）。`effort` がそのモデルで使える値かは確かめないので、使えない値はそのレビュアーの失敗になる。いまの既定のレビュアーは `node ~/.agents/skills/review-team/scripts/run-reviewers.mjs --list-reviewers` で確かめられる。
 - **書けないもの**: 主担当のモデル（`rt` では Opus 5.5 に固定）、`--with-consider`、ウォッチの期限などは、設定ファイルでは変えられない。launchd に登録する `scan-prs.mjs install` も `loop` を読まない（`excludeAuthors` は scan のたびに読むので、launchd に登録した scan にも効く）。
 - **`XDG_CONFIG_HOME`**: launchd や cron に登録する定期実行にも引き継ぐ。`scan-prs.mjs install` で登録済みの scan に反映するには、もう一度 `install` する。
+
+### レビュー用クローンに依存ライブラリを用意する
+
+`vendor/` や `node_modules/` の実装をレビューで参照したい場合は、利用者の `config.json` に次の設定を追加します。
+
+```json
+{
+  "hooks": {
+    "afterClone": "/Users/example/.config/review-team/after-clone.sh"
+  }
+}
+```
+
+`--pr` と `--repo` では、対象コミットのチェックアウト後に、レビュー用クローンのルートで実行ファイルを引数なしで1回起動します。終了後にクローン全体から書き込み権限を外し、全レビュアーに渡します。キャッシュや手元の作業ツリーでは実行しません。未設定の場合や資料だけのレビューでは何もしません。
+
+- リポジトリの外に置いた信頼できるファイルに実行権限を付けてください。設定値の `~`、環境変数、引数などは展開しません。相対パスの `XDG_CONFIG_HOME` は無視し、`~/.config` を使います。
+- フックは起動元の環境変数と権限を引き継ぎます。処理はフック内で完了させ、必要に応じて制限時間を設けてください。レビュアーの `--timeout` は適用されません。フックの実行中に runner が SIGINT、SIGTERM、SIGHUP を受け取ると、フックのプロセスグループを停止し、クローンを削除してレビューを中断します。
+- 起動失敗や異常終了は警告し、途中まで生成したファイルも含めてレビューを続けます。`manifest.json` の `hooks.afterClone` に `status`（`ok` / `error`）、`durationMs`、終了時の `exitCode` と `signal`、または起動失敗時の `error` を記録します。標準出力と標準エラーは破棄します。
+
+たとえば、フックから使い捨てのコンテナを起動し、その中で次の処理を実行します。どの依存関係を準備するかはフック側で判断します。
+
+```sh
+set -e
+if [ -f composer.lock ]; then
+  composer install --no-scripts --no-plugins --no-interaction
+fi
+if [ -f package-lock.json ]; then
+  npm ci --ignore-scripts --no-audit --no-fund
+fi
+```
+
+**スクリプトを無効にしても、レビュー対象の設定や依存関係は信頼できません。** コンテナにはクローンだけをマウントし、ホストのホーム、SSH エージェント、Docker ソケット、認証用の環境変数は渡さないでください。ホストと同じ一般ユーザーの UID・GID で実行し、通信先は必要なレジストリに限定してください。
 
 ## リリース
 

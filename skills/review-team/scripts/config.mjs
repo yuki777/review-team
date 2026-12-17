@@ -2,7 +2,7 @@
 import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(import.meta.url);
@@ -10,12 +10,14 @@ const help = `review-team config: 利用者の設定ファイル（\${XDG_CONFIG
 
 node config.mjs loop    設定ファイルを確かめ、loop の値を「org <組織>」「repo <owner/name>」「interval <分>」の行で出す（rt --loop 用）
 
-設定ファイルが無ければ何も出さずに終わる。書けるキーは reviewers と loop（org か repos、interval）と excludeAuthors だけ。
+設定ファイルが無ければ何も出さずに終わる。書けるキーは reviewers と loop（org か repos、interval）と excludeAuthors と hooks.afterClone だけ。
 JSON として読めない、知らないキーがある、値の形が違うときは、終了コード 2 で終わる。
 `;
 
 export function configPath() {
-  return join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'review-team', 'config.json');
+  // A relative XDG path could select executable hooks from the current repository.
+  const root = process.env.XDG_CONFIG_HOME;
+  return join(root && isAbsolute(root) ? root : join(homedir(), '.config'), 'review-team', 'config.json');
 }
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -34,8 +36,14 @@ function check(config) {
       if (!keys.includes(key)) throw new Error(`知らないキーです: ${where}${key}（書けるのは ${keys.join('・')}）`);
     }
   };
-  known(config, ['reviewers', 'loop', 'excludeAuthors'], '');
-  const { reviewers, loop = {}, excludeAuthors } = config;
+  known(config, ['reviewers', 'loop', 'excludeAuthors', 'hooks'], '');
+  const { reviewers, loop = {}, excludeAuthors, hooks = {} } = config;
+  if (!isObject(hooks)) throw new Error('hooks はオブジェクトにしてください');
+  known(hooks, ['afterClone'], 'hooks.');
+  const { afterClone } = hooks;
+  if (afterClone !== undefined && (typeof afterClone !== 'string' || !isAbsolute(afterClone) || afterClone.includes('\0'))) {
+    throw new Error('hooks.afterClone は実行ファイルの絶対パスにしてください');
+  }
   if (reviewers !== undefined && !(Array.isArray(reviewers) && reviewers.length && reviewers.every(isObject))) {
     throw new Error('reviewers は {cli, model, effort} を1人以上並べた配列にしてください');
   }

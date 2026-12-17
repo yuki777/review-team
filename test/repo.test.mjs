@@ -19,12 +19,20 @@ test('--repoは指定コミットの書き込み不可クローンを渡し、�
   await writeFile(join(repo, 'lib.js'), 'v2\n');
   git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qam', 'two');
 
+  const config = join(dir, 'config', 'review-team');
+  await mkdir(config, { recursive: true });
+  const hook = join(dir, 'hook');
+  await writeFile(hook, `#!/bin/sh
+cat lib.js >> prepared
+`, { mode: 0o700 });
+  await writeFile(join(config, 'config.json'), JSON.stringify({ hooks: { afterClone: hook } }));
   const report = join(dir, 'report');
   const cli = join(dir, 'fake-claude');
   await writeFile(cli, `#!/bin/sh
 [ "$1" = --version ] && { echo fake 1; exit 0; }
 while [ $# -gt 0 ]; do [ "$1" = --add-dir ] && clone="$2"; shift; done
 { echo "clone=$clone"; echo "content=$(cat "$clone/lib.js")"
+  echo "prepared=$(cat "$clone/prepared" | paste -sd, -)"
   touch "$clone/canary" 2>/dev/null && echo writable=yes || echo writable=no; } > "${report}"
 echo '{"type":"result","subtype":"success","is_error":false,"result":"指摘なし","modelUsage":{}}'
 `);
@@ -48,6 +56,8 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"指摘な�
   const lines = Object.fromEntries((await readFile(report, 'utf8')).trim().split('\n').map(line => line.split(/=(.*)/s).slice(0, 2)));
   assert.match(lines.clone, new RegExp(`^${state}/review-team/runs/run-[^/]+/src$`));
   assert.equal(lines.content, 'v1');
+  assert.equal(lines.prepared, 'v1');
+  await assert.rejects(stat(join(repo, 'prepared')), { code: 'ENOENT' });
   assert.equal(lines.writable, 'no');
   await assert.rejects(stat(lines.clone));
   assert.deepEqual(await readdir(join(state, 'review-team', 'runs')), []);
