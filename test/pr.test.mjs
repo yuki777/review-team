@@ -59,7 +59,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"指摘な�
   const state = join(dir, 'state');
   const runWithLog = async (output, extraArgs = [], lead = cli) => {
     const child = spawn(process.execPath, [runner, '--pr', '7', '--output', join(dir, output), '--reviewer', 'claude:m', ...extraArgs], {
-      stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: dir, XDG_CONFIG_HOME: join(dir, 'config'), XDG_STATE_HOME: state,
+      stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: dir, TMPDIR: dir, XDG_CONFIG_HOME: join(dir, 'config'), XDG_STATE_HOME: state,
         REVIEW_TEAM_CLAUDE_CLI: cli, REVIEW_TEAM_LEAD_CLI: lead },
     });
     let stderr = '';
@@ -243,4 +243,19 @@ test('afterClone の起動失敗・異常終了を警告してレビューを続
     assert.ok(hooks.afterClone.durationMs >= 0);
   }
   assert.equal(await readFile(join(dir, 'seen'), 'utf8'), 'partial\n');
+});
+
+test('afterClone は先頭の ~/・$HOME/・${HOME}/ だけを展開して実行する', async t => {
+  const { dir, runWithLog } = await setup();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const config = join(dir, 'config', 'review-team');
+  await mkdir(config, { recursive: true });
+  const name = 'prepare $HOME';
+  await writeFile(join(dir, name), '#!/bin/sh\ncat lib.js > prepared\n', { mode: 0o700 });
+  for (const [i, prefix] of ['~/', '$HOME/', '${HOME}/'].entries()) {
+    await writeFile(join(config, 'config.json'), JSON.stringify({ hooks: { afterClone: prefix + name } }));
+    const { code, stderr } = await runWithLog(`out${i}`);
+    assert.equal(code, 0, stderr);
+    assert.equal(await readFile(join(dir, 'seen'), 'utf8'), 'pr-head\n'.repeat(i + 1), prefix);
+  }
 });

@@ -40,9 +40,12 @@ function check(config) {
   const { reviewers, loop = {}, excludeAuthors, hooks = {} } = config;
   if (!isObject(hooks)) throw new Error('hooks はオブジェクトにしてください');
   known(hooks, ['afterClone'], 'hooks.');
+  if (typeof hooks.afterClone === 'string') {
+    hooks.afterClone = hooks.afterClone.replace(/^(?:~|\$HOME|\$\{HOME\})\//, () => homedir() + '/');
+  }
   const { afterClone } = hooks;
   if (afterClone !== undefined && (typeof afterClone !== 'string' || !isAbsolute(afterClone) || afterClone.includes('\0'))) {
-    throw new Error('hooks.afterClone は実行ファイルの絶対パスにしてください');
+    throw new Error('hooks.afterClone は実行ファイルの絶対パスか、~/・$HOME/・${HOME}/ で始まるパスにしてください');
   }
   if (reviewers !== undefined && !(Array.isArray(reviewers) && reviewers.length && reviewers.every(isObject))) {
     throw new Error('reviewers は {cli, model, effort} を1人以上並べた配列にしてください');
