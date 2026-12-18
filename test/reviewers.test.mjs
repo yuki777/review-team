@@ -163,7 +163,7 @@ for (const [config, message] of [
   [{ reviewers: [{ cli: 'codex', model: 'gpt;rm' }] }, 'モデルIDが不正です'],
   [{ hooks: null }, 'hooks は'],
   [{ hooks: { afterClon: '/bin/true' } }, 'hooks.afterClon'],
-  ...[false, [], '', './hook', '~/hook', '/bad\0path'].map(afterClone => [{ hooks: { afterClone } }, 'hooks.afterClone は']),
+  ...[false, [], '', './hook', '~user/hook', '$HOME_DIR/hook', '${HOME:-/tmp}/hook', '$TMPDIR/hook', '$HOME', '/bad\0path'].map(afterClone => [{ hooks: { afterClone } }, 'hooks.afterClone は']),
   [{ loop: [] }, 'loop はオブジェクトにしてください'],
   [{ loop: { interval: 10, team: 'opus' } }, '知らないキーです: loop.team'],
   [{ loop: { org: 'acme', repos: ['acme/widget'] } }, 'どちらか一方だけ'],
