@@ -5,7 +5,7 @@ import { classifyError } from './errors.mjs';
 
 export const grok = {
   command: 'grok',
-  async prepare({ model, effort, workDir, prompt, repo }) {
+  async prepare({ model, effort, workDir, prompt, repo }, platform = process.platform) {
     // dontAsk permits local reads by default. Keep the prompt inside the private
     // working directory so the profile need not grant the shared output directory.
     const promptPath = join(workDir, 'prompt.md');
@@ -27,6 +27,16 @@ export const grok = {
       ? ['--tools', 'Read,Grep,Glob', '--allow', `Read(${repo}/**)`, '--allow', `Grep(${repo}/**)`,
         ...['Bash', 'Edit', 'Write', 'WebFetch', 'WebSearch', 'MCPTool'].flatMap(rule => ['--deny', rule])]
       : ['--tools', 'Read', '--deny', '*'];
+    const env = {};
+    if (platform === 'darwin') {
+      // Grok probes Git internally even with Bash denied. Apple's git shim can
+      // request Command Line Tools when minimal blocks developer_dir lookups.
+      const bin = join(workDir, 'bin');
+      if (bin.includes(':')) throw new Error('Grok の作業パスに「:」は使用できません。');
+      await mkdir(bin, { mode: 0o700 });
+      await writeFile(join(bin, 'git'), '#!/bin/sh\nexit 1\n', { mode: 0o700, flag: 'wx' });
+      env.PATH = process.env.PATH ? `${bin}:${process.env.PATH}` : bin;
+    }
     return {
       args: [
         '--prompt-file', promptPath, '--verbatim', '--model', model, '--reasoning-effort', effort,
@@ -34,7 +44,7 @@ export const grok = {
         '--no-plan', '--no-subagents', '--disable-web-search', '--output-format', 'streaming-messages-json',
       ],
       cwd: workDir,
-      env: {},
+      env,
     };
   },
 

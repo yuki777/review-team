@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -28,6 +29,27 @@ test('Grok は packet だけなら全ツールを拒否し、クローンがあ�
     const rules = flag => args.filter((_, i) => args[i - 1] === flag);
     assert.deepEqual(rules('--allow'), repo ? [`Read(${repo}/**)`, `Grep(${repo}/**)`] : []);
     assert.deepEqual(rules('--deny'), repo ? ['Bash', 'Edit', 'Write', 'WebFetch', 'WebSearch', 'MCPTool'] : ['*']);
+  }
+});
+
+test('macOS の Grok だけがクローンの有無を問わずシステムの git を呼ばない', async t => {
+  const originalPath = process.env.PATH;
+  for (const platform of ['darwin', 'linux']) {
+    for (const repo of [null, '/tmp/review/src']) {
+      const workDir = await mkdtemp(join(tmpdir(), 'grok path-'));
+      t.after(() => rm(workDir, { recursive: true, force: true }));
+      const { env } = await grok.prepare({ workDir, prompt: '資料', repo }, platform);
+      assert.equal(process.env.PATH, originalPath);
+      if (platform === 'linux') {
+        assert.deepEqual(env, {});
+        continue;
+      }
+      assert.equal(env.PATH, `${join(workDir, 'bin')}:${originalPath}`);
+      const probe = spawnSync('git', ['--version'], { cwd: workDir, env, encoding: 'utf8' });
+      assert.ifError(probe.error);
+      assert.equal(probe.status, 1);
+      assert.equal(probe.stdout + probe.stderr, '');
+    }
   }
 });
 
