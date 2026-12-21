@@ -154,12 +154,16 @@ async function resolvePullRequest(spec) {
   const git = (...args) => execFileAsync('git', ['-C', cache, ...args]).then(result => result.stdout.trim());
   const headRef = `refs/review-team/pull/${pr.number}`;
   progress(`PRのコミットを取得しています: ${pr.url}`);
+  // gh repo clone's authentication is process-local. Reset inherited helpers (e.g. osxkeychain)
+  // before selecting gh for this host only, including when reusing an existing cache.
+  const helper = `credential.https://${host}.helper`;
   // Runs for other PRs of the same repository fetch into this cache too and can collide on its locks,
   // so retry a few times with growing, jittered waits that keep simultaneous runs from colliding again.
   const fetchRef = async refspec => {
     for (let attempt = 1; ; attempt++) {
       try {
-        return await git('fetch', '--quiet', '--no-tags', 'origin', refspec);
+        return await git('-c', `${helper}=`, '-c', `${helper}=!gh auth git-credential`,
+          'fetch', '--quiet', '--no-tags', 'origin', refspec);
       } catch (error) {
         if (attempt === 4) throw new Error(`PRのコミットを取得できません（${error.stderr?.trim() || error.message}）`);
         await new Promise(done => setTimeout(done, (2 ** attempt + Math.random() * 2 ** attempt) * 1000));

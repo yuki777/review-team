@@ -163,6 +163,29 @@ test('--prを同じリポジトリで並行して初回起動しても、両方�
   await rm(dir, { recursive: true, force: true });
 });
 
+test('--pr は初回とキャッシュ再利用時の fetch に限り対象ホストの認証を gh に切り替える', async t => {
+  const { dir, runWithLog, cache } = await setup();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const wrapper = join(dir, 'bin', 'git');
+  await writeFile(wrapper, `#!/bin/sh
+echo "$*" >> "${dir}/git.log"
+PATH=\${PATH#*:}
+exec git "$@"
+`, { mode: 0o755 });
+  for (const output of ['first', 'second']) {
+    const { code, stderr } = await runWithLog(output);
+    assert.equal(code, 0, stderr);
+  }
+  const commands = (await readFile(join(dir, 'git.log'), 'utf8')).trim().split('\n');
+  const helper = 'credential.https://example.test.helper';
+  const fetches = commands.filter(line => line.includes(' fetch '));
+  assert.equal(fetches.length, 2);
+  for (const line of fetches) {
+    assert.ok(line.startsWith(`-C ${cache} -c ${helper}= -c ${helper}=!gh auth git-credential fetch `), line);
+  }
+  assert.deepEqual(commands.filter(line => line.includes('credential.')), fetches);
+});
+
 test('--prはrefs/pull/N/headがPRのheadより古ければ、headのコミットを直接取ってレビュアーに読ませる', async () => {
   const { dir, headFile, git, remote, report, run, runWithLog } = await setup();
   assert.equal(await run('out1'), 0);
