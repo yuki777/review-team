@@ -1,5 +1,10 @@
 # Changelog
 
+## [v4.9.11](https://github.com/yuki777/review-team/compare/v4.9.10...v4.9.11) - 2026-12-21
+
+- PRキャッシュの HTTPS fetch で対象ホストの認証を gh に統一する by @yuki777 in https://github.com/yuki777/review-team/pull/237
+- macOS で Grok 内部の Git による Command Line Tools のインストール要求を防ぐ by @yuki777 in https://github.com/yuki777/review-team/pull/238
+
 ## [v4.9.10](https://github.com/yuki777/review-team/compare/v4.9.9...v4.9.10) - 2026-12-18
 
 - afterClone のパスで ~/・$HOME/・${HOME}/ に対応する by @yuki777 in https://github.com/yuki777/review-team/pull/234
