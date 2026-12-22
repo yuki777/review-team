@@ -1,5 +1,9 @@
 # Changelog
 
+## [v4.9.12](https://github.com/yuki777/review-team/compare/v4.9.11...v4.9.12) - 2026-12-22
+
+- 主担当と `--team opus` を Claude Opus 5.6 に更新 by @yuki777 in https://github.com/yuki777/review-team/pull/240
+
 ## [v4.9.11](https://github.com/yuki777/review-team/compare/v4.9.10...v4.9.11) - 2026-12-21
 
 - PRキャッシュの HTTPS fetch で対象ホストの認証を gh に統一する by @yuki777 in https://github.com/yuki777/review-team/pull/237
