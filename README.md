@@ -64,7 +64,7 @@ npx skills remove review-team -g
 
 ## コマンドで（`rt`）
 
-同梱の `scripts/rt` は、どのディレクトリから実行しても、状態ディレクトリ（`${XDG_STATE_HOME:-~/.local/state}/review-team`）で claude を起動して `/review-team --comment --watch <PR-URL>` を実行するコマンドです。つまり、プレビューの承認を待たずに PR へ Act On の指摘を投稿し、以後の push も、落ち着いてから自動で再レビューします（見回りの登録と解除の条件は上の `--watch`）。主担当の claude は Opus 5.5（`claude-opus-5-5`）・effort xhigh で動きます。ウォッチの再レビューの主担当も、どこから登録したウォッチでも Opus 5.5 です（effort は登録時の値）。`/review-team` を直接呼んだときは、そのセッションのモデルが主担当になります。PATH の通ったディレクトリにリンクを張って使います。
+同梱の `scripts/rt` は、どのディレクトリから実行しても、状態ディレクトリ（`${XDG_STATE_HOME:-~/.local/state}/review-team`）で claude を起動して `/review-team --comment --watch <PR-URL>` を実行するコマンドです。つまり、プレビューの承認を待たずに PR へ Act On の指摘を投稿し、以後の push も、落ち着いてから自動で再レビューします（見回りの登録と解除の条件は上の `--watch`）。主担当の claude は Opus 5.6（`claude-opus-5-6`）・effort xhigh で動きます。ウォッチの再レビューの主担当も、どこから登録したウォッチでも Opus 5.6 です（effort は登録時の値）。`/review-team` を直接呼んだときは、そのセッションのモデルが主担当になります。PATH の通ったディレクトリにリンクを張って使います。
 ### rtスクリプトをInstall(初回だけ)
 ```sh
 mkdir -p ~/.local/bin && ln -s ~/.agents/skills/review-team/scripts/rt ~/.local/bin/rt
@@ -143,7 +143,7 @@ CLAUDE_CONFIG_DIR="$HOME/.claude-work" rt <PR-URL>
 ```
 
 - **効く範囲**: 主担当と claude のレビュアーが、そのディレクトリのアカウントで動く。`rt --loop` に付けると、見つけた PR のレビューにも効く。`/review-team` を直接呼ぶときは、`CLAUDE_CONFIG_DIR` を付けて起動した claude のセッションから呼ぶ。codex・grok・agy のレビュアーは、それぞれの CLI のログインのままで変わらない。
-- **PR 総評での表示**: PR レビュー時に `claude auth status --json` で契約を確認し、総評末尾で Claude Code の主担当とレビュアーのモデル名に Personal（Free・Pro・Max）なら `claude:`、Team なら `claude-team:` を付ける。たとえば主担当は `claude:claude-opus-5-5:xhigh` または `claude-team:claude-opus-5-5:xhigh` になる。判定できなければ主担当はモデル名から、レビュアーは `claude:` から書き始める。認証結果から記録するのは表示名だけで、設定の CLI 名は `claude` のまま。
+- **PR 総評での表示**: PR レビュー時に `claude auth status --json` で契約を確認し、総評末尾で Claude Code の主担当とレビュアーのモデル名に Personal（Free・Pro・Max）なら `claude:`、Team なら `claude-team:` を付ける。たとえば主担当は `claude:claude-opus-5-6:xhigh` または `claude-team:claude-opus-5-6:xhigh` になる。判定できなければ主担当はモデル名から、レビュアーは `claude:` から書き始める。認証結果から記録するのは表示名だけで、設定の CLI 名は `claude` のまま。
 - **ウォッチの再レビュー**: 登録したときの `CLAUDE_CONFIG_DIR` を PR ごとに覚え、再レビューも同じアカウントで動かす。付けずに登録した PR は、既定のディレクトリ（`~/.claude`）のまま。登録済みの PR では変わらないので、変えるには `node ~/.agents/skills/review-team/scripts/watch-pr.mjs remove <PR-URL>` で外してから `rt` をやり直す（head がレビュー済みなら `--force` を付ける）。
 - **スキルの置き場所**: 設定ディレクトリを変えると、個人用スキルもそのディレクトリの `skills/` から探すようになり、`~/.claude/skills/` のものは見えない（claude 2.1.340 で確かめた）。そこにも review-team へのリンクを張っておく。
 
@@ -158,7 +158,7 @@ mkdir -p ~/.claude-work/skills && ln -s ~/.agents/skills/review-team ~/.claude-w
 ```json
 {
   "reviewers": [
-    { "cli": "claude", "model": "claude-opus-5-5", "effort": "max" },
+    { "cli": "claude", "model": "claude-opus-5-6", "effort": "max" },
     { "cli": "codex", "model": "gpt-6.2-sol", "effort": "xhigh" }
   ],
   "loop": {
@@ -181,7 +181,7 @@ mkdir -p ~/.claude-work/skills && ln -s ~/.agents/skills/review-team ~/.claude-w
 - **優先順位**: コマンドの指定、設定ファイル、スキルの既定値の順。`--reviewer`（`rt` では `--team`）を付けると `reviewers` は使わず、`rt --loop` に `--org` か `--repo` を付けると `loop.org` と `loop.repos` はどちらも使わない。`loop` に対象を書いておけば、`rt --loop` だけで起動できる。`excludeAuthors` はコマンドでは指定できず、設定ファイルにだけ書ける。
 - **効くタイミング**: `reviewers` はレビューのたびに読むので、`rt --loop` を動かしたままでも次のレビューから変わる。`loop` は `rt --loop` の起動時に1回だけ読むので、変えたら起動し直す。`excludeAuthors` は scan が PR を探すたびに読むので、`rt --loop` を動かしたままでも次の scan から変わる。ウォッチ中の PR の再レビューは、登録したときのレビュアーのまま変わらない。
 - **誤りがあるとき**: JSON として読めない、上の表に無いキーがある、値の形が違うときは、レビューを始めずにエラーで終わる（`rt` は claude を起動せずに終了ステータス 1。`--team` や `--org` で使わない項目の誤りでも止まる）。`effort` がそのモデルで使える値かは確かめないので、使えない値はそのレビュアーの失敗になる。いまの既定のレビュアーは `node ~/.agents/skills/review-team/scripts/run-reviewers.mjs --list-reviewers` で確かめられる。
-- **書けないもの**: 主担当のモデル（`rt` では Opus 5.5 に固定）、`--with-consider`、ウォッチの期限などは、設定ファイルでは変えられない。launchd に登録する `scan-prs.mjs install` も `loop` を読まない（`excludeAuthors` は scan のたびに読むので、launchd に登録した scan にも効く）。
+- **書けないもの**: 主担当のモデル（`rt` では Opus 5.6 に固定）、`--with-consider`、ウォッチの期限などは、設定ファイルでは変えられない。launchd に登録する `scan-prs.mjs install` も `loop` を読まない（`excludeAuthors` は scan のたびに読むので、launchd に登録した scan にも効く）。
 - **`XDG_CONFIG_HOME`**: launchd や cron に登録する定期実行にも引き継ぐ。`scan-prs.mjs install` で登録済みの scan に反映するには、もう一度 `install` する。
 
 ### レビュー用クローンに依存ライブラリを用意する

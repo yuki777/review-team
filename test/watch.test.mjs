@@ -166,7 +166,7 @@ test('新しいheadは次のtickでも変わっていなければ再レビュー
   assert.equal(s.lastReviewedCommit, 'ddd');
   assert.equal(s.rereviews, 1);
   assert.equal(s.failures, 0);
-  assert.match(await readFile(t.leadLog, 'utf8'), /^-p --model claude-opus-5-5 --effort xhigh --permission-mode auto \/review-team --comment --rereview 1\/5 https:\/\/example\.test\/acme\/widget\/pull\/7\n$/);
+  assert.match(await readFile(t.leadLog, 'utf8'), /^-p --model claude-opus-5-6 --effort xhigh --permission-mode auto \/review-team --comment --rereview 1\/5 https:\/\/example\.test\/acme\/widget\/pull\/7\n$/);
 });
 
 test('再レビューは登録時のレビューと同じレビュアーで起動する', async () => {
@@ -175,7 +175,7 @@ test('再レビューは登録時のレビューと同じレビュアーで起�
   await writeFile(t.diff, 'diff-a');
   const out = await mkdtemp(join(t.dir, 'first-'));
   await writeFile(join(out, 'manifest.json'), JSON.stringify({ repository: { commit: 'aaa', pr: { url: prUrl } },
-    reviewers: [{ cli: 'claude', requestedModel: 'claude-opus-5-5', requestedEffort: 'high' },
+    reviewers: [{ cli: 'claude', requestedModel: 'claude-opus-5-6', requestedEffort: 'high' },
       { cli: 'codex', requestedModel: 'gpt-6-astra', requestedEffort: 'max' }] }));
   await writeFile(join(out, 'reviewed.diff'), 'diff-a');
   await t.cli('record', '--output', out, '--act-on', '1');
@@ -183,7 +183,7 @@ test('再レビューは登録時のレビューと同じレビュアーで起�
   await writeFile(t.diff, 'diff-b');
   await t.tickAfterQuiet();
   assert.match(await readFile(t.leadLog, 'utf8'),
-    / --rereview 1\/5 --reviewer claude:claude-opus-5-5:high --reviewer codex:gpt-6-astra:max https:\/\/example\.test\/acme\/widget\/pull\/7\n$/);
+    / --rereview 1\/5 --reviewer claude:claude-opus-5-6:high --reviewer codex:gpt-6-astra:max https:\/\/example\.test\/acme\/widget\/pull\/7\n$/);
 });
 
 test('再レビューは登録時の制限時間を使い、後のrecordで変更しない', async () => {
@@ -534,7 +534,7 @@ test('deferはレビュー済みのcommitなしで登録し、tickが最初の�
   assert.equal(s.lastReviewedCommit, 'ccc');
   // The first post does not use the re-review allowance, even when it is 0.
   assert.equal(s.rereviews, 0);
-  assert.match(await readFile(t.leadLog, 'utf8'), /^-p --model claude-opus-5-5 --effort high .* --rereview 0\/0 --timeout 1200 /);
+  assert.match(await readFile(t.leadLog, 'utf8'), /^-p --model claude-opus-5-6 --effort high .* --rereview 0\/0 --timeout 1200 /);
 });
 
 test('waitはtickかremoveが解除したときに理由を出して終わり、解除のあとに起動しても理由を出す', async () => {
