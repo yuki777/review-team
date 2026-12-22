@@ -64,16 +64,16 @@ test('チームを省略すると、状態ディレクトリで既定のレビ�
   const { dir, code, cwd, argv } = await run([prUrl]);
   assert.equal(code, 0);
   assert.equal(cwd, join(dir, 'state', 'review-team'));
-  assert.deepEqual(argv, ['--model', 'claude-opus-5-5', '--effort', 'xhigh', '--permission-mode', 'auto', prompt([])]);
+  assert.deepEqual(argv, ['--model', 'claude-opus-5-6', '--effort', 'xhigh', '--permission-mode', 'auto', prompt([])]);
 });
 
 test('チーム名はメンバー名を-でつないだもので、書いた順にレビュアーを並べる', async () => {
   const cases = {
-    'opus-sol': ['claude:claude-opus-5-5:high', 'codex:gpt-6.2-sol:high'],
-    'sol-opus': ['codex:gpt-6.2-sol:high', 'claude:claude-opus-5-5:high'],
-    'opus-fable-sol': ['claude:claude-opus-5-5:high', 'claude:claude-fable-5-2:high', 'codex:gpt-6.2-sol:high'],
+    'opus-sol': ['claude:claude-opus-5-6:high', 'codex:gpt-6.2-sol:high'],
+    'sol-opus': ['codex:gpt-6.2-sol:high', 'claude:claude-opus-5-6:high'],
+    'opus-fable-sol': ['claude:claude-opus-5-6:high', 'claude:claude-fable-5-2:high', 'codex:gpt-6.2-sol:high'],
     'fable-astra': ['claude:claude-fable-5-2:high', 'codex:gpt-6.3-astra:high'],
-    'opus:max-sol:ultra-astra:low': ['claude:claude-opus-5-5:max', 'codex:gpt-6.2-sol:ultra', 'codex:gpt-6.3-astra:low'],
+    'opus:max-sol:ultra-astra:low': ['claude:claude-opus-5-6:max', 'codex:gpt-6.2-sol:ultra', 'codex:gpt-6.3-astra:low'],
     'fable:xhigh-astra:xhigh-neon:xhigh': ['claude:claude-fable-5-2:xhigh', 'codex:gpt-6.3-astra:xhigh', 'agy:gemini-4-neon:xhigh'],
     'neon:xhigh-grok:xhigh': ['agy:gemini-4-neon:xhigh', 'grok:grok-4.7:xhigh'],
     'grok': ['grok:grok-4.7:high'],
@@ -100,7 +100,7 @@ test('--with-considerを付けたときだけ--with-considerを渡す', async ()
     [[prUrl, '--with-consider', '--team', 'opus'], ' --with-consider']]) {
     const { code, argv } = await run(args);
     assert.equal(code, 0, args.join(' '));
-    const reviewers = args.includes('--team') ? ' --reviewer claude:claude-opus-5-5:high' : '';
+    const reviewers = args.includes('--team') ? ' --reviewer claude:claude-opus-5-6:high' : '';
     assert.equal(argv.at(-1), `/review-team --comment --watch${post}${reviewers} ${prUrl}`, args.join(' '));
   }
 });
@@ -109,8 +109,8 @@ test('--printはclaude -pで起動し、ほかの引数は変えない', async (
   for (const args of [['--print', prUrl], [prUrl, '--print', '--team', 'opus']]) {
     const { code, argv } = await run(args);
     assert.equal(code, 0, args.join(' '));
-    const reviewers = args.includes('--team') ? ' --reviewer claude:claude-opus-5-5:high' : '';
-    assert.deepEqual(argv, ['-p', '--model', 'claude-opus-5-5', '--effort', 'xhigh', '--permission-mode', 'auto',
+    const reviewers = args.includes('--team') ? ' --reviewer claude:claude-opus-5-6:high' : '';
+    assert.deepEqual(argv, ['-p', '--model', 'claude-opus-5-6', '--effort', 'xhigh', '--permission-mode', 'auto',
       `/review-team --comment --watch${reviewers} ${prUrl}`], args.join(' '));
   }
 });
@@ -337,20 +337,20 @@ test('--loopはscanごとに使用予定を表示し、設定の変更と--team�
   const args = ['--loop', '--org', 'acme'];
   const { stdout, claude } = await loop(args, config, { resetConfig: true });
   const defaults = JSON.parse(await readFile(defaultJson, 'utf8')).reviewers;
-  const lead = '使用予定 主担当 claude:claude-opus-5-5:xhigh / レビュアー ';
+  const lead = '使用予定 主担当 claude:claude-opus-5-6:xhigh / レビュアー ';
   assert.deepEqual(stdout.trimEnd().split('\n').map(line => line.slice(20)), [
     lead + 'agy:gemini-4-neon:max',
     lead + defaults.map(({ cli, model, effort }) => `${cli}:${model}:${effort}`).join(', '),
   ]);
   assert.equal(claude, false);
   const team = await loop([...args, '--team', 'opus:max-sol'], config);
-  assert.equal(team.stdout.trimEnd().slice(20), lead + 'claude:claude-opus-5-5:max, codex:gpt-6.2-sol:high');
+  assert.equal(team.stdout.trimEnd().slice(20), lead + 'claude:claude-opus-5-6:max, codex:gpt-6.2-sol:high');
 });
 
 test('--loopは各scanで契約を確認し、主担当とClaudeのレビュアーだけにTeamの表示名を使う', async () => {
   const args = ['--loop', '--org', 'acme', '--team', 'fable:xhigh-astra:xhigh-neon:xhigh'];
   const result = await loop(args, undefined, { profile: 'team', resetConfig: true });
-  const expected = '使用予定 主担当 claude-team:claude-opus-5-5:xhigh / レビュアー claude-team:claude-fable-5-2:xhigh, codex:gpt-6.3-astra:xhigh, agy:gemini-4-neon:xhigh';
+  const expected = '使用予定 主担当 claude-team:claude-opus-5-6:xhigh / レビュアー claude-team:claude-fable-5-2:xhigh, codex:gpt-6.3-astra:xhigh, agy:gemini-4-neon:xhigh';
   assert.deepEqual(result.stdout.trimEnd().split('\n').map(line => line.slice(20)), [expected, expected]);
   assert.deepEqual(result.auth, ['auth', 'auth']);
   assert.equal(result.claude, false);
@@ -360,7 +360,7 @@ test('--loopは各scanで契約を確認し、主担当とClaudeのレビュア�
 test('--loopは契約を取得できなくても使用予定を表示してscanする', async () => {
   const result = await loop(['--loop', '--org', 'acme', '--team', 'opus'], undefined, { profile: 'error' });
   assert.deepEqual(result.auth, ['auth']);
-  assert.match(result.stdout, /使用予定 主担当 claude:claude-opus-5-5:xhigh .*レビュアー claude:claude-opus-5-5:high/);
+  assert.match(result.stdout, /使用予定 主担当 claude:claude-opus-5-6:xhigh .*レビュアー claude:claude-opus-5-6:high/);
   assert.equal(result.scans.length, 1);
 });
 

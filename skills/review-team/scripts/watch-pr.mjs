@@ -517,7 +517,7 @@ async function run(file) {
       // The lead runs in its own process group so a hung run can be stopped with its reviewers,
       // which releases the lock and counts the attempt as a failure.
       // A watch registered under a CLAUDE_CONFIG_DIR is re-reviewed under it; the reviewers get it from the lead.
-      const child = spawn(lead, ['-p', '--model', 'claude-opus-5-5', '--effort', state.effort, '--permission-mode', 'auto', prompt],
+      const child = spawn(lead, ['-p', '--model', 'claude-opus-5-6', '--effort', state.effort, '--permission-mode', 'auto', prompt],
         { cwd: stateRoot(), stdio: ['ignore', log.fd, log.fd], detached: true,
           env: { ...process.env, REVIEW_TEAM_WATCH_POSTING: posting,
             ...(state.claudeConfigDir && { CLAUDE_CONFIG_DIR: state.claudeConfigDir }) } });

@@ -199,7 +199,7 @@ node "$SKILL_DIR/scripts/watch-pr.mjs" wait <出力の pr>
 定期実行（tick）は LLM を使わずに PR を見回り、新しい push があった PR についてだけ、次の形でこのスキルを起動する。
 
 ```sh
-claude -p --model claude-opus-5-5 --effort <登録時の値> --permission-mode auto "/review-team --comment [--with-consider] --rereview <n>/<上限> [--timeout <秒>] --reviewer <cli>:<model>:<effort> ... <PR-URL>"
+claude -p --model claude-opus-5-6 --effort <登録時の値> --permission-mode auto "/review-team --comment [--with-consider] --rereview <n>/<上限> [--timeout <秒>] --reviewer <cli>:<model>:<effort> ... <PR-URL>"
 ```
 
 `--reviewer` は、登録したときのレビューで使ったレビュアー全員の分が付く（manifest の `reviewers` から `record` が記録する）。利用者が最初に外したレビュアーは、再レビューでも外れたままになる。

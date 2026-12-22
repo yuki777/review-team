@@ -50,7 +50,7 @@ usage() {
   未解決のレビュースレッドも無い）になったら、見回りが terminal-notifier で OS の通知を出し、最初の通知から
   1・2・4・8…時間の時点でリマインドする（自分が Approve か Request changes を出すか、PR のマージかクローズで終わる）。
   terminal-notifier.app が /Applications と brew --prefix terminal-notifier のどちらにも無ければ通知しない。
-  主担当の claude は Opus 5.5（claude-opus-5-5）・effort xhigh、権限確認は auto で動く。
+  主担当の claude は Opus 5.6（claude-opus-5-6）・effort xhigh、権限確認は auto で動く。
   claude を起動する前に GitHub で PR の head を確かめ、次のときは claude を起動せずに見送る（終了ステータス 0）。
     - 同じ PR のレビュー（別の rt・scan・ウォッチの再レビュー）が実行中
     - head がレビュー済み（投稿まで終えた commit と同じ）。--force を付けるとやり直す
@@ -97,7 +97,7 @@ usage() {
 
     {
       "reviewers": [
-        { "cli": "claude", "model": "claude-opus-5-5", "effort": "max" },
+        { "cli": "claude", "model": "claude-opus-5-6", "effort": "max" },
         { "cli": "codex", "model": "gpt-6.2-sol", "effort": "xhigh" }
       ],
       "loop": { "repos": ["OWNER/REPO", "OTHER/REPO"], "interval": 30 },
@@ -122,10 +122,10 @@ usage() {
 チーム:
   TEAM はメンバー名を - でつないだもの（順不同）。書いた順がレビュアーの順になる。
   メンバー名の後ろに :<effort> を付けると、そのレビュアーの reasoning effort を変えられる（省略すると high）。
-  主担当の claude 自身のモデル（Opus 5.5）と effort（xhigh）は変わらない。
+  主担当の claude 自身のモデル（Opus 5.6）と effort（xhigh）は変わらない。
 
   名前   CLI:モデル                使える effort
-  opus   claude:claude-opus-5-5    low medium high xhigh max
+  opus   claude:claude-opus-5-6    low medium high xhigh max
   fable  claude:claude-fable-5-2   low medium high xhigh max
   sol    codex:gpt-6.2-sol         low medium high xhigh max ultra
   astra  codex:gpt-6.3-astra       low medium high xhigh max ultra
@@ -171,7 +171,7 @@ USAGE
 #   制限時間の中で1回答えるレビュアーには入れない）
 member_spec() {
   case "$1" in
-    opus)  echo "claude:claude-opus-5-5 low medium high xhigh max" ;;
+    opus)  echo "claude:claude-opus-5-6 low medium high xhigh max" ;;
     fable) echo "claude:claude-fable-5-2 low medium high xhigh max" ;;
     sol)   echo "codex:gpt-6.2-sol low medium high xhigh max ultra" ;;
     astra) echo "codex:gpt-6.3-astra low medium high xhigh max ultra" ;;
@@ -289,7 +289,7 @@ else
   [ -n "$REVIEW_TARGET" ] || fail "PR の URL を指定してください"
 fi
 
-lead_model=claude-opus-5-5
+lead_model=claude-opus-5-6
 lead_effort=xhigh
 reviewer_args=""
 if [ -n "$TEAM" ]; then
